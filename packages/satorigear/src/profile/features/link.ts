@@ -165,16 +165,19 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
 
   return isReference
     ? (openToken, closeToken, position, children, context) => {
-      const closeText = inlineTokenText(context.view.text, context.tokens, closeToken);
       const syntaxStart = inlineTokenStart(context.tokens, openToken);
-      const syntaxEnd = inlineTokenEnd(context.tokens, closeToken);
-      const full = closeText.startsWith("][") && closeText !== "][]";
+      const closeStart = inlineTokenStart(context.tokens, closeToken);
+      const closeEnd = inlineTokenEnd(context.tokens, closeToken);
+      // A reference closer spans `]`, `][]`, or `][label]`.
+      const closeLength = closeEnd - closeStart;
+      const full = closeLength > 3;
+      const source = context.view.text;
       const labelSource = full
-        ? closeText.slice(2, -1)
-        : context.view.text.slice(syntaxStart + (isImage ? 2 : 1), syntaxEnd - closeText.length);
+        ? source.slice(closeStart + 2, closeEnd - 1)
+        : source.slice(syntaxStart + (isImage ? 2 : 1), closeStart);
       const identifier = normalizeIdentifier(labelSource);
       const label = semanticText(labelSource);
-      const referenceType = full ? "full" : closeText === "][]" ? "collapsed" : "shortcut";
+      const referenceType = full ? "full" : closeLength === 3 ? "collapsed" : "shortcut";
       return isImage
         ? {
           type: "imageReference",
