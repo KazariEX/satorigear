@@ -11,17 +11,12 @@ export interface FrontmatterOptions {
   marker: FrontmatterMarker;
 }
 
-function frontmatterFenceAt(
-  source: string,
-  lines: BlockLines,
-  index: number,
-  marker: FrontmatterMarker,
-): boolean {
+function frontmatterFenceAt(source: string, lines: BlockLines, index: number, marker: number): boolean {
   const start = lines.start(index);
   if (
-    source[start] !== marker ||
-    source[start + 1] !== marker ||
-    source[start + 2] !== marker
+    source.charCodeAt(start) !== marker ||
+    source.charCodeAt(start + 1) !== marker ||
+    source.charCodeAt(start + 2) !== marker
   ) {
     return false;
   }
@@ -57,6 +52,7 @@ export const buildYamlBlock: BlockNodeBuilder<Yaml> = (tokenStart, context) => {
 };
 
 export function feature(marker: FrontmatterMarker): SyntaxFeature {
+  const code = marker.charCodeAt(0);
   return {
     block: {
       builds: [
@@ -67,15 +63,13 @@ export function feature(marker: FrontmatterMarker): SyntaxFeature {
       ],
       starts: [
         {
-          codes: [
-            marker.charCodeAt(0),
-          ],
+          codes: [code],
           start(source, lines, tokens, start, contentOffset, context) {
-            if (lines.start(start) !== 0 || !frontmatterFenceAt(source, lines, start, marker)) {
+            if (lines.start(start) !== 0 || !frontmatterFenceAt(source, lines, start, code)) {
               return;
             }
             for (let end = start + 1; end < lines.length; end++) {
-              if (frontmatterFenceAt(source, lines, end, marker)) {
+              if (frontmatterFenceAt(source, lines, end, code)) {
                 appendYamlBlock(source, lines, tokens, BlockKind.Frontmatter, start, end + 1);
                 return end + 1;
               }
