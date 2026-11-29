@@ -109,12 +109,7 @@ function scanAngleDestination(source: string, start: number, lineEnd: number): n
   return end;
 }
 
-function scanBalancedDestination(
-  source: string,
-  start: number,
-  offset: number,
-  lineEnd: number,
-): number {
+function scanBalancedDestination(source: string, start: number, offset: number, lineEnd: number): number {
   let depth = 0;
   while (offset < lineEnd) {
     const code = source.charCodeAt(offset);
@@ -138,6 +133,18 @@ function scanBalancedDestination(
   return offset > start && depth === 0 ? offset : -1;
 }
 
+function titleText(source: string, lines: BlockLines, first: number, start: number, last: number, end: number): string {
+  if (first === last || lines.physicallyContiguous()) {
+    return source.slice(start, end);
+  }
+  let title = "";
+  for (let line = first; line < last; line++) {
+    title += source.slice(start, lines.next(line));
+    start = lines.start(line + 1);
+  }
+  return title + source.slice(start, end);
+}
+
 function scanTitle(
   source: string,
   lines: BlockLines,
@@ -148,14 +155,10 @@ function scanTitle(
   titleOnNextLine: boolean,
   context: BlockScanContext,
 ): TitleMatch | undefined {
-  offset++;
-  let title = "";
-  let titleStart = offset;
-  let lineEnd = lines.end(lineIndex);
-  let closed = false;
-
-  while (lineIndex < lines.length) {
-    lineEnd = lines.end(lineIndex);
+  const firstLine = lineIndex;
+  const titleStart = ++offset;
+  scan: for (; ;) {
+    const lineEnd = lines.end(lineIndex);
     while (offset < lineEnd) {
       const code = source.charCodeAt(offset);
       if (code === Character.ReverseSolidus && offset + 1 < lineEnd) {
@@ -163,15 +166,15 @@ function scanTitle(
         continue;
       }
       if (code === closer) {
-        title += source.slice(titleStart, offset);
-        offset++;
-        closed = true;
-        break;
+        if (trimLineWhitespaceStart(source, offset + 1, lineEnd) === lineEnd) {
+          return {
+            title: titleText(source, lines, firstLine, titleStart, lineIndex, offset),
+            endLine: lineIndex + 1,
+          };
+        }
+        break scan;
       }
       offset++;
-    }
-    if (closed) {
-      break;
     }
     const nextLine = lineIndex + 1;
     const lookahead = nextLine < lines.length ? lines.end(nextLine) : lines.next(lineIndex);
@@ -181,17 +184,8 @@ function scanTitle(
     if (nextLine >= lines.length || isBlankLine(source, lines, nextLine)) {
       break;
     }
-    title += source.slice(titleStart, lines.next(lineIndex));
     lineIndex = nextLine;
     offset = lines.start(lineIndex);
-    titleStart = offset;
-  }
-
-  if (closed && trimLineWhitespaceStart(source, offset, lineEnd) === lineEnd) {
-    return {
-      title,
-      endLine: lineIndex + 1,
-    };
   }
   if (titleOnNextLine) {
     return {
@@ -295,16 +289,7 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
   let endLine = destinationLine + 1;
   const closer = titleCloser(source.charCodeAt(offset));
   if (closer) {
-    const match = scanTitle(
-      source,
-      lines,
-      destinationLine,
-      lineIndex,
-      offset,
-      closer,
-      titleOnNextLine,
-      context,
-    );
+    const match = scanTitle(source, lines, destinationLine, lineIndex, offset, closer, titleOnNextLine, context);
     if (!match) {
       return;
     }
