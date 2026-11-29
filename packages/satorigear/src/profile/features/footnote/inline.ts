@@ -1,6 +1,7 @@
 import { InlineKind } from "../../../constants/inline.ts";
+import { decodeString } from "../../../inline/decode.ts";
 import { inlineTokenText } from "../../../inline/tokens.ts";
-import { normalizeIdentifier, semanticText } from "../../utils.ts";
+import { normalizeIdentifier } from "../../utils.ts";
 import type { InlineBuildRule } from "../../../inline/profile.ts";
 
 export const inlineBuilds: readonly InlineBuildRule[] = [
@@ -12,7 +13,7 @@ export const inlineBuilds: readonly InlineBuildRule[] = [
       return {
         type: "footnoteReference",
         identifier: normalizeIdentifier(label),
-        label: semanticText(label),
+        label: decodeString(label),
         position,
       };
     },

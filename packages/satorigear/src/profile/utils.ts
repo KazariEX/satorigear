@@ -1,4 +1,3 @@
-import { decodeString } from "micromark-util-decode-string";
 import { Character } from "../constants/character.ts";
 
 const inlineColonBoundary = /[ \t\n\r\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}\p{P}]/u;
@@ -62,10 +61,6 @@ export function hasInlinePadding(value: string): boolean {
     isSpaceOrLineEnding(value.charCodeAt(value.length - 1)) &&
     nonSpaceAndLineEnding.test(value)
   );
-}
-
-export function semanticText(value: string): string {
-  return value.includes("\\") || value.includes("&") ? decodeString(value) : value;
 }
 
 const identifierNeedsCleanup = /[^\x20-\x7E]|^ | $| {2}/;

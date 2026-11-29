@@ -3,7 +3,8 @@ import { IndentedLine, isBlankLine, trimLineWhitespaceStart } from "../../../blo
 import { BlockKind } from "../../../constants/block.ts";
 import { Character } from "../../../constants/character.ts";
 import { buildBlockChildren } from "../../../fragment/block.ts";
-import { normalizeIdentifier, semanticText } from "../../utils.ts";
+import { decodeString } from "../../../inline/decode.ts";
+import { normalizeIdentifier } from "../../utils.ts";
 import { footnoteDefinitionPrefix, footnoteLabelEnd } from "./shared.ts";
 import type { BlockFeature } from "../../../block/profile.ts";
 
@@ -32,7 +33,7 @@ export const blockBuilds: BlockFeature["builds"] = [
       return {
         type: "footnoteDefinition",
         identifier: fields.normalizedLabel,
-        label: semanticText(fields.label),
+        label: decodeString(fields.label),
         children,
         position: {
           start,

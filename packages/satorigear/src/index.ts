@@ -1,4 +1,5 @@
 export type { Document, EditResult, TextEdit } from "./document.ts";
+export { decodeString } from "./inline/decode.ts";
 export * from "./parser.ts";
 export type { Attributes, AttributeValue } from "./profile/features/attributes/types.ts";
 export type { BlockComponent, InlineComponent } from "./profile/features/component/types.ts";

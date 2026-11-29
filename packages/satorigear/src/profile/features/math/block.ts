@@ -1,6 +1,6 @@
 import { createFence } from "../../../block/fence.ts";
 import { Character } from "../../../constants/character.ts";
-import { semanticText } from "../../utils.ts";
+import { decodeString } from "../../../inline/decode.ts";
 import type { BlockFeature } from "../../../block/profile.ts";
 
 export const blockStarts: BlockFeature["starts"] = [
@@ -11,7 +11,7 @@ export const blockStarts: BlockFeature["starts"] = [
     allowMarkerInInfo: false,
     build: (info, value) => ({
       type: "math",
-      meta: semanticText(info) || null,
+      meta: decodeString(info) || null,
       value,
       position: void 0,
     }),

@@ -1,6 +1,7 @@
 import { type BlockLines, isBlankLine, trimLineWhitespaceStart } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
-import { normalizeIdentifier, semanticText } from "../utils.ts";
+import { decodeString } from "../../inline/decode.ts";
+import { normalizeIdentifier } from "../utils.ts";
 import type { BlockStart } from "../../block/profile.ts";
 import type { BlockScanContext } from "../../block/scanner.ts";
 import type { SyntaxFeature } from "../types.ts";
@@ -302,9 +303,9 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
     node: {
       type: "definition",
       identifier,
-      label: semanticText(label),
-      url: semanticText(destination),
-      title: title === void 0 ? null : semanticText(title),
+      label: decodeString(label),
+      url: decodeString(destination),
+      title: title === void 0 ? null : decodeString(title),
       position: void 0,
     },
     nextLine: endLine,

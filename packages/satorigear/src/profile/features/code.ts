@@ -1,4 +1,3 @@
-import { decodeString } from "micromark-util-decode-string";
 import type { Code } from "mdast";
 import { createFence } from "../../block/fence.ts";
 import {
@@ -10,9 +9,10 @@ import {
 } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
+import { decodeString } from "../../inline/decode.ts";
 import { findClosingRunEnd, findMarkerRunEnd } from "../../inline/tokenizer.ts";
 import { appendInlineToken, inlineTokenData, inlineTokenText } from "../../inline/tokens.ts";
-import { hasInlinePadding, semanticText } from "../utils.ts";
+import { hasInlinePadding } from "../utils.ts";
 import type { SyntaxFeature } from "../types.ts";
 
 const complexInfo = /[\\& \t]/g;
@@ -23,12 +23,8 @@ function buildFencedCode(info: string, value: string): Code {
   let langEnd = complexInfo.test(info) ? complexInfo.lastIndex - 1 : -1;
   if (langEnd >= 0) {
     const code = info.charCodeAt(langEnd);
-    if (code === Character.Space || code === Character.CharacterTabulation) {
-      // Decoding the suffix leaves the first delimiter at its original offset.
-      info = semanticText(info);
-    }
-    else {
-      info = decodeString(info);
+    info = decodeString(info);
+    if (code !== Character.Space && code !== Character.CharacterTabulation) {
       separator.lastIndex = langEnd;
       langEnd = separator.test(info) ? separator.lastIndex - 1 : -1;
     }

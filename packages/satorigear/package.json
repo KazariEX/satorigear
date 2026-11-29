@@ -22,7 +22,6 @@
   },
   "dependencies": {
     "@types/mdast": "catalog:",
-    "micromark-util-decode-string": "catalog:",
     "micromark-util-html-tag-name": "catalog:"
   }
 }

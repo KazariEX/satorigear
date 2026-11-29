@@ -1,5 +1,6 @@
 test/corpus
 dist
 node_modules
+packages/satorigear/src/inline/entities.ts
 packages/satorigear/README.md
 tsconfig.*.tsbuildinfo

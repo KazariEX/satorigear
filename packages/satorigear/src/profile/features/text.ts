@@ -1,26 +1,9 @@
-import { decodeString } from "micromark-util-decode-string";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
-import { findPatternEnd } from "../../inline/tokenizer.ts";
-import { appendInlineToken, inlineTokenText } from "../../inline/tokens.ts";
+import { characterReferenceEnd, decodeReference } from "../../inline/decode.ts";
+import { appendInlineToken, inlineTokenEnd, inlineTokenStart, inlineTokenText } from "../../inline/tokens.ts";
 import { isAsciiPunctuation } from "../utils.ts";
-import type { InlineTextBuilder } from "../../fragment/inline.ts";
 import type { SyntaxFeature } from "../types.ts";
-
-const entity = /&(?:#x[0-9A-F]{1,6}|#\d{1,7}|[A-Z][A-Z0-9]{0,30});/iy;
-
-export const buildLiteralInlineText: InlineTextBuilder = (tokenIndex, context) => {
-  return inlineTokenText(context.view.text, context.tokens, tokenIndex);
-};
-
-export const buildEscapedInlineText: InlineTextBuilder = (tokenIndex, context) => {
-  return inlineTokenText(context.view.text, context.tokens, tokenIndex, 1, 0);
-};
-
-export const buildDecodedInlineText: InlineTextBuilder = (tokenIndex, context) => {
-  const text = inlineTokenText(context.view.text, context.tokens, tokenIndex);
-  return decodeString(text);
-};
 
 export const feature: SyntaxFeature = {
   inline: {
@@ -28,7 +11,7 @@ export const feature: SyntaxFeature = {
       {
         marker: Character.Ampersand,
         scan(source, start, tokens) {
-          const matchEnd = findPatternEnd(source, start, entity);
+          const matchEnd = characterReferenceEnd(source, start);
           if (matchEnd < 0) {
             return start + 1;
           }
@@ -67,9 +50,30 @@ export const feature: SyntaxFeature = {
       },
     ],
     builds: [
-      { kind: "text", token: InlineKind.LiteralText, build: buildLiteralInlineText },
-      { kind: "text", token: InlineKind.Escape, build: buildEscapedInlineText },
-      { kind: "text", token: InlineKind.Entity, build: buildDecodedInlineText },
+      {
+        kind: "text",
+        token: InlineKind.LiteralText,
+        build(tokenIndex, context) {
+          return inlineTokenText(context.view.text, context.tokens, tokenIndex);
+        },
+      },
+      {
+        kind: "text",
+        token: InlineKind.Escape,
+        build(tokenIndex, context) {
+          return inlineTokenText(context.view.text, context.tokens, tokenIndex, 1, 0);
+        },
+      },
+      {
+        kind: "text",
+        token: InlineKind.Entity,
+        build(tokenIndex, context) {
+          const source = context.view.text;
+          const start = inlineTokenStart(context.tokens, tokenIndex);
+          const end = inlineTokenEnd(context.tokens, tokenIndex);
+          return decodeReference(source, start, end) ?? source.slice(start, end);
+        },
+      },
     ],
   },
 };

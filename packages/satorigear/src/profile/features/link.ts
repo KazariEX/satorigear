@@ -1,6 +1,7 @@
 import type { PhrasingContent } from "mdast";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
+import { decodeString } from "../../inline/decode.ts";
 import {
   appendInlineToken,
   inlineTokenData,
@@ -8,8 +9,7 @@ import {
   inlineTokenStart,
   inlineTokenText,
 } from "../../inline/tokens.ts";
-import { isSpaceTabOrLineEnding, normalizeIdentifier, semanticText } from "../utils.ts";
-import { buildDecodedInlineText } from "./text.ts";
+import { isSpaceTabOrLineEnding, normalizeIdentifier } from "../utils.ts";
 import type { InlinePairBuilder } from "../../fragment/inline.ts";
 import type { SyntaxFeature } from "../types.ts";
 
@@ -176,7 +176,7 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
         ? source.slice(closeStart + 2, closeEnd - 1)
         : source.slice(syntaxStart + (isImage ? 2 : 1), closeStart);
       const identifier = normalizeIdentifier(labelSource);
-      const label = semanticText(labelSource);
+      const label = decodeString(labelSource);
       const referenceType = full ? "full" : closeLength === 3 ? "collapsed" : "shortcut";
       return isImage
         ? {
@@ -220,10 +220,10 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
           while (isSpaceTabOrLineEnding(source.charCodeAt(titleEnd - 1))) {
             titleEnd--;
           }
-          title = semanticText(source.slice(titleStart + 1, titleEnd - 1));
+          title = decodeString(source.slice(titleStart + 1, titleEnd - 1));
         }
       }
-      const url = semanticText(source.slice(start, destinationEnd));
+      const url = decodeString(source.slice(start, destinationEnd));
 
       return isImage
         ? {
@@ -334,7 +334,13 @@ export const feature: SyntaxFeature = {
           };
         },
       },
-      { kind: "text", token: InlineKind.LinkTail, build: buildDecodedInlineText },
+      {
+        kind: "text",
+        token: InlineKind.LinkTail,
+        build: (tokenIndex, context) => decodeString(
+          inlineTokenText(context.view.text, context.tokens, tokenIndex),
+        ),
+      },
     ],
   },
 };
