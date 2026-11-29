@@ -1,5 +1,5 @@
 import { htmlBlockNames, htmlRawNames } from "micromark-util-html-tag-name";
-import { type BlockLines, isBlankLine } from "../../block/lines.ts";
+import { isBlankLine } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
 import { findPatternEnd } from "../../inline/tokenizer.ts";
@@ -7,13 +7,14 @@ import { appendInlineToken, inlineTokenText } from "../../inline/tokens.ts";
 import { isAsciiLetter } from "../utils.ts";
 import type { SyntaxFeature } from "../types.ts";
 
-interface HtmlStart {
-  interruptParagraph: boolean;
-  terminator?: string;
-}
+type HtmlTerminator = RegExp | "blankLine";
 
+const instructionEnd = /\?>/;
+const commentEnd = /-->/;
+const cdataEnd = /\]\]>/;
+const declarationEnd = />/;
 const htmlBlockTags = new Set(htmlBlockNames);
-const htmlRawTags = new Set(htmlRawNames);
+const htmlRawTerminators = new Map(htmlRawNames.map((tag) => [tag, new RegExp(`</${tag}>`, "i")]));
 const htmlTagName = "[a-z][a-z0-9-]*";
 const htmlAttributeName = "[a-z_:][\\w.:-]*";
 const htmlUnquotedValue = `[^\\s"'=<>\`]+`;
@@ -26,43 +27,35 @@ const htmlComment = /<!--(?:-?>|.*?-->|.*)/sy;
 const autolink = /<(?:[A-Z][A-Z0-9+.\-]{1,31}:[^ \t\n\r<>]+|[\w!#$%&'*+\-/=?^`{|}~.]+@[A-Z0-9](?:[A-Z0-9]|-(?=[A-Z0-9]))*(?:\.[A-Z0-9](?:[A-Z0-9]|-(?=[A-Z0-9]))*)+)>/iy;
 const inlineHtml = /<[A-Za-z][A-Za-z0-9-]*(?:[ \t\n\r]+[A-Za-z_:][\w.:-]*(?:[ \t\n\r]*=[ \t\n\r]*(?:[^ \t\n\r"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t\n\r]*\/?>|<\/[A-Za-z][A-Za-z0-9-]*[ \t\n\r]*>|<\?[\s\S]*?\?>|<![A-Za-z][\s\S]*?>|<!\[CDATA\[[\s\S]*?\]\]>/y;
 
-function htmlStartAt(
-  source: string,
-  lines: BlockLines,
-  index: number,
-  contentOffset: number,
-): HtmlStart | undefined {
-  const body = source.slice(contentOffset, lines.end(index));
+function htmlTerminator(body: string, allowCompleteTag: boolean): HtmlTerminator | undefined {
   switch (body.charCodeAt(1)) {
     case Character.QuestionMark: {
-      return { interruptParagraph: true, terminator: "?>" };
+      return instructionEnd;
     }
     case Character.ExclamationMark: {
       if (body.startsWith("<!--")) {
-        return { interruptParagraph: true, terminator: "-->" };
+        return commentEnd;
       }
       if (body.startsWith("<![CDATA[")) {
-        return { interruptParagraph: true, terminator: "]]>" };
+        return cdataEnd;
       }
       if (isAsciiLetter(body.charCodeAt(2))) {
-        return { interruptParagraph: true, terminator: ">" };
+        return declarationEnd;
       }
       break;
     }
   }
   const tag = htmlTag.exec(body)?.[1].toLowerCase();
+  const rawEnd = tag && htmlRawTerminators.get(tag);
   if (
-    tag && body[1] !== "/" && htmlRawTags.has(tag) && (
+    rawEnd && body[1] !== "/" && (
       body.length === tag.length + 1 || htmlTagDelimiter.test(body[tag.length + 1])
     )
   ) {
-    return { interruptParagraph: true, terminator: `</${tag}>` };
+    return rawEnd;
   }
-  if (tag && htmlBlockTags.has(tag)) {
-    return { interruptParagraph: true };
-  }
-  if (completeHtmlTag.test(body)) {
-    return { interruptParagraph: false };
+  if (tag && htmlBlockTags.has(tag) || allowCompleteTag && completeHtmlTag.test(body)) {
+    return "blankLine";
   }
 }
 
@@ -74,31 +67,27 @@ export const feature: SyntaxFeature = {
           Character.LessThanSign,
         ],
         interrupt(source, lines, index, contentOffset) {
-          return !!htmlStartAt(source, lines, index, contentOffset)?.interruptParagraph;
+          return htmlTerminator(source.slice(contentOffset, lines.end(index)), false) !== void 0;
         },
         start(source, lines, tokens, start, contentOffset) {
-          const htmlStart = htmlStartAt(source, lines, start, contentOffset);
-          if (!htmlStart) {
+          let body = source.slice(contentOffset, lines.end(start));
+          const terminator = htmlTerminator(body, true);
+          if (!terminator) {
             return;
           }
-          let end = start;
+          let end = start + 1;
           let unterminated = false;
-          if (htmlStart.terminator) {
-            while (
-              end < lines.length &&
-              !source.slice(lines.start(end), lines.end(end)).toLowerCase().includes(htmlStart.terminator)
-            ) {
-              end++;
-            }
-            if (end === lines.length) {
-              unterminated = true;
-            }
-            else {
+          if (terminator !== "blankLine") {
+            while (!terminator.test(body)) {
+              if (end === lines.length) {
+                unterminated = true;
+                break;
+              }
+              body = source.slice(lines.start(end), lines.end(end));
               end++;
             }
           }
           else {
-            end++;
             while (end < lines.length && !isBlankLine(source, lines, end)) {
               end++;
             }
