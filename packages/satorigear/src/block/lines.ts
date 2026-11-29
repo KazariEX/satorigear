@@ -360,15 +360,16 @@ export class BlockLines implements SourceLocator {
         source.slice(this.start(start), includesEnding ? this.next(last) : this.end(last)),
       );
     }
-    const parts: string[] = [];
+    const count = end - start;
+    const trailing = includesEnding && this.end(last) < this.next(last);
+    const parts = new Array<string>(trailing ? count + 1 : count);
     for (let line = start; line < end; line++) {
-      const lineEnd = this.end(line);
-      parts.push(" ".repeat(this.prefixColumns(line)) + source.slice(this.start(line), lineEnd));
-      if ((line < last || includesEnding) && lineEnd < this.next(line)) {
-        parts.push("\n");
-      }
+      parts[line - start] = " ".repeat(this.prefixColumns(line)) + source.slice(this.start(line), this.end(line));
     }
-    return parts.join("");
+    if (trailing) {
+      parts[count] = "";
+    }
+    return parts.join("\n");
   }
 
   push(
