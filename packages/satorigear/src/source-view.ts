@@ -54,30 +54,31 @@ export class SourceView {
   #withBoundaryBreak = false;
   text = "";
 
-  /** Projects the consecutive inline chunks owned by a block token. */
   reset(source: string, tokens: BlockTokenStream, tokenStart: number, nodeLength: number): void {
     this.#withBoundaryBreak = tokens.value(tokenStart) === boundaryBreak;
-    let token = tokenStart + 1;
-    const firstStart = tokens.start(token);
-    const tokenEnd = tokenStart + nodeLength;
-    let end = tokens.end(token++);
-    if (token < tokenEnd && tokens.kind(token) === BlockKind.InlineChunk) {
-      const parts = [source.slice(firstStart, end)];
-      let viewEnd = end - firstStart;
-      const mappings = [firstStart, viewEnd];
-      do {
-        const start = tokens.start(token);
-        end = tokens.end(token++);
-        parts.push(source.slice(start, end));
-        mappings.push(start - viewEnd, viewEnd += end - start);
-      }
-      while (token < tokenEnd && tokens.kind(token) === BlockKind.InlineChunk);
-      this.#mappings = mappings;
-      this.text = parts.join("");
+    const first = tokenStart + 1;
+    let count = nodeLength - 1;
+    // An inline frame can end with an empty chunk recorded as None.
+    if (count > 1 && tokens.kind(first + count - 1) === BlockKind.None) {
+      count--;
+    }
+    if (count === 1) {
+      const start = tokens.start(first);
+      this.#mappings = start;
+      this.text = source.slice(start, tokens.end(first));
       return;
     }
-    this.#mappings = firstStart;
-    this.text = source.slice(firstStart, end);
+    const parts = new Array<string>(count);
+    const mappings = new Array<number>(count * 2);
+    for (let index = 0, viewEnd = 0; index < count; index++) {
+      const start = tokens.start(first + index);
+      const end = tokens.end(first + index);
+      parts[index] = source.slice(start, end);
+      mappings[index * 2] = start - viewEnd;
+      mappings[index * 2 + 1] = viewEnd += end - start;
+    }
+    this.#mappings = mappings;
+    this.text = parts.join("");
   }
 
   tokenize(tokenize: InlineTokenizer, scratch = false): InlineTokenStream {
