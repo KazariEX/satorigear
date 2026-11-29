@@ -59,7 +59,7 @@ export class BlockTokenStream implements DefinitionLookup {
   #opens: number[] = [];
 
   reset(): void {
-    this.#definitionCounts?.clear();
+    this.#definitionCounts = void 0;
     this.#definitionMembershipChanges?.clear();
     const metadata = this.#metadata;
     if (metadata) {
