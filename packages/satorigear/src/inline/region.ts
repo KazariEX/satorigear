@@ -17,7 +17,7 @@ interface InlineRegion {
   view: SourceView;
   tokens: InlineTokenStream;
   rawTokens: InlineTokenStream;
-  dependencies: ReadonlySet<string> | typeof definitionAny;
+  dependencies: ReadonlySet<string> | typeof definitionAny | undefined;
 }
 
 function isDefinitionShared(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
@@ -77,20 +77,20 @@ class InlineRegionResolver implements DefinitionLookup {
       view,
       tokens,
       rawTokens,
-      dependencies: this.#dependencies ?? emptySet,
+      dependencies: this.#dependencies,
     };
   }
 
   updateDefinitions(region: InlineRegion, changes: ReadonlySet<string>): boolean {
-    if (changes.size === 0) {
+    const dependencies = region.dependencies;
+    if (!dependencies || changes.size === 0) {
       return false;
     }
-    const dependencies = region.dependencies;
     if (dependencies !== definitionAny && !isDefinitionShared(dependencies, changes)) {
       return false;
     }
     region.tokens = this.#resolve(region.view, region.rawTokens);
-    region.dependencies = this.#dependencies ?? emptySet;
+    region.dependencies = this.#dependencies;
     return true;
   }
 
