@@ -54,14 +54,8 @@ export class BlockScanContext {
       if (contentOffset < 0) {
         return false;
       }
-      let unwrapped = false;
-      for (const unwrap of this.#profile.unwraps) {
-        unwrapped = unwrap(source, contentLines, contentIndex, contentOffset, this.#unwrappedLine);
-        if (unwrapped) {
-          break;
-        }
-      }
-      if (unwrapped) {
+      const unwrap = this.#profile.unwraps[source.charCodeAt(contentOffset)];
+      if (unwrap?.(source, contentLines, contentIndex, contentOffset, this.#unwrappedLine)) {
         contentLines = this.#unwrappedLine;
         contentIndex = 0;
         continue;

@@ -64,9 +64,9 @@ export interface BlockFeature {
 export interface BlockProfile {
   builds: readonly (BlockNodeBuilder | undefined)[];
   starts: readonly (BlockStart | undefined)[];
+  unwraps: readonly (BlockUnwrap | undefined)[];
   fallback: BlockStart | undefined;
   interrupt: BlockInterrupt;
-  unwraps: readonly BlockUnwrap[];
 }
 
 function composeStarts(starts: readonly BlockStart[]): BlockStart | undefined {
@@ -76,10 +76,23 @@ function composeStarts(starts: readonly BlockStart[]): BlockStart | undefined {
     const next = chain;
     chain = next
       ? (source, lines, tokens, index, offset, context) => (
-        start(source, lines, tokens, index, offset, context) ??
-        next(source, lines, tokens, index, offset, context)
+        start(source, lines, tokens, index, offset, context) ?? next(source, lines, tokens, index, offset, context)
       )
       : start;
+  }
+  return chain;
+}
+
+function composeUnwraps(unwraps: BlockUnwrap[]): BlockUnwrap | undefined {
+  let chain: BlockUnwrap | undefined;
+  for (let index = unwraps.length - 1; index >= 0; index--) {
+    const unwrap = unwraps[index];
+    const next = chain;
+    chain = next
+      ? (source, lines, tokens, index, target) => (
+        unwrap(source, lines, tokens, index, target) || next(source, lines, tokens, index, target)
+      )
+      : unwrap;
   }
   return chain;
 }
@@ -108,7 +121,7 @@ export function createBlockProfile(features: readonly BlockFeature[]): BlockProf
   const decorators: BlockDecoratorRegistration[] = [];
   const fallbacks: BlockStart[] = [];
   const interrupts: BlockInterrupt[][] = [];
-  const unwraps: BlockUnwrap[] = [];
+  const unwraps: BlockUnwrap[][] = [];
   const starts: BlockStart[][] = [];
 
   builds[BlockKind.DirectNode] = (token, context) => {
@@ -136,11 +149,11 @@ export function createBlockProfile(features: readonly BlockFeature[]): BlockProf
     }
     if (feature.starts) {
       for (const registration of feature.starts) {
-        if (registration.unwrap) {
-          unwraps.push(registration.unwrap);
-        }
         for (const code of registration.codes) {
           (starts[code] ??= []).push(registration.start);
+          if (registration.unwrap) {
+            (unwraps[code] ??= []).push(registration.unwrap);
+          }
           if (registration.interrupt) {
             (interrupts[code] ??= []).push(registration.interrupt);
           }
@@ -167,8 +180,8 @@ export function createBlockProfile(features: readonly BlockFeature[]): BlockProf
       const candidates = starts[index - 1];
       return candidates && composeStarts(candidates);
     }),
+    unwraps: unwraps.map(composeUnwraps),
     fallback: composeStarts(fallbacks),
     interrupt: composeInterrupts(interrupts),
-    unwraps,
   };
 }
