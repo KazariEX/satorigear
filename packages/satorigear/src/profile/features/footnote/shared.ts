@@ -1,16 +1,14 @@
 import { Character } from "../../../constants/character.ts";
 import { isSpaceTabOrLineEnding, normalizeIdentifier } from "../../utils.ts";
 
-const footnoteDefinitionPrefix = "footnote\0";
+export const footnoteDefinitionPrefix = "footnote\0";
 
-export interface FootnoteLabel {
-  definitionKey: string;
+interface FootnoteLabel {
   end: number;
-  label: string;
-  normalizedLabel: string;
+  definitionKey: string;
 }
 
-export function footnoteLabelAt(source: string, start: number, limit: number): FootnoteLabel | undefined {
+export function footnoteLabelEnd(source: string, start: number, limit: number): number | undefined {
   if (
     source.charCodeAt(start) !== Character.LeftSquareBracket ||
     source.charCodeAt(start + 1) !== Character.CircumflexAccent
@@ -19,7 +17,6 @@ export function footnoteLabelAt(source: string, start: number, limit: number): F
   }
   const labelStart = start + 2;
   let offset = labelStart;
-  let length = 0;
   while (offset < limit) {
     const code = source.charCodeAt(offset);
     if (isSpaceTabOrLineEnding(code)) {
@@ -30,30 +27,33 @@ export function footnoteLabelAt(source: string, start: number, limit: number): F
         return;
       }
       offset += 2;
-      length += 2;
     }
     else if (code === Character.RightSquareBracket) {
-      if (length === 0) {
-        return;
-      }
-      const label = source.slice(labelStart, offset);
-      const normalizedLabel = normalizeIdentifier(label);
-      return {
-        definitionKey: footnoteDefinitionPrefix + normalizedLabel,
-        end: offset + 1,
-        label,
-        normalizedLabel,
-      };
+      return offset > labelStart ? offset + 1 : void 0;
     }
     else {
       if (code === Character.LeftSquareBracket) {
         return;
       }
       offset++;
-      length++;
     }
-    if (length > 999) {
+    if (offset - labelStart > 999) {
       return;
     }
+  }
+}
+
+export function footnoteLabelAt(
+  source: string,
+  start: number,
+  limit: number,
+): FootnoteLabel | undefined {
+  const end = footnoteLabelEnd(source, start, limit);
+  if (end !== void 0) {
+    const label = source.slice(start + 2, end - 1);
+    return {
+      end,
+      definitionKey: footnoteDefinitionPrefix + normalizeIdentifier(label),
+    };
   }
 }

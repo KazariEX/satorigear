@@ -1,15 +1,10 @@
 import type { FootnoteDefinition } from "mdast";
-import {
-  type BlockLines,
-  IndentedLine,
-  isBlankLine,
-  trimLineWhitespaceStart,
-} from "../../../block/lines.ts";
+import { IndentedLine, isBlankLine, trimLineWhitespaceStart } from "../../../block/lines.ts";
 import { BlockKind } from "../../../constants/block.ts";
 import { Character } from "../../../constants/character.ts";
 import { buildBlockChildren } from "../../../fragment/block.ts";
-import { semanticText } from "../../utils.ts";
-import { type FootnoteLabel, footnoteLabelAt } from "./shared.ts";
+import { normalizeIdentifier, semanticText } from "../../utils.ts";
+import { footnoteDefinitionPrefix, footnoteLabelEnd } from "./shared.ts";
 import type { BlockFeature } from "../../../block/profile.ts";
 
 interface FootnoteDefinitionFields {
@@ -17,29 +12,11 @@ interface FootnoteDefinitionFields {
   normalizedLabel: string;
 }
 
-interface FootnoteDefinitionMatch extends FootnoteLabel {
-  contentOffset: number;
-  markerEnd: number;
-}
-
-function definitionAt(
-  source: string,
-  lines: BlockLines,
-  index: number,
-  markerStart: number,
-): FootnoteDefinitionMatch | undefined {
-  const lineEnd = lines.end(index);
-  const label = footnoteLabelAt(source, markerStart, lineEnd);
-  if (!label || source.charCodeAt(label.end) !== Character.Colon) {
-    return;
+function definitionMarkerEnd(source: string, start: number, lineEnd: number): number | undefined {
+  const end = footnoteLabelEnd(source, start, lineEnd);
+  if (end !== void 0 && source.charCodeAt(end) === Character.Colon) {
+    return end + 1;
   }
-  const markerEnd = label.end + 1;
-  const contentOffset = trimLineWhitespaceStart(source, markerEnd, lineEnd);
-  return {
-    ...label,
-    contentOffset,
-    markerEnd,
-  };
 }
 
 export const blockBuilds: BlockFeature["builds"] = [
@@ -72,22 +49,25 @@ export const blockStarts: BlockFeature["starts"] = [
       Character.LeftSquareBracket,
     ],
     unwrap(source, lines, index, contentOffset, target) {
-      const match = definitionAt(source, lines, index, contentOffset);
-      if (!match) {
+      const lineEnd = lines.end(index);
+      const markerEnd = definitionMarkerEnd(source, contentOffset, lineEnd);
+      if (markerEnd === void 0) {
         return false;
       }
-      target.resetFrom(lines, index, match.contentOffset, 0);
+      target.resetFrom(lines, index, trimLineWhitespaceStart(source, markerEnd, lineEnd), 0);
       return true;
     },
     interrupt(source, lines, index, contentOffset) {
-      return definitionAt(source, lines, index, contentOffset) !== void 0;
+      return definitionMarkerEnd(source, contentOffset, lines.end(index)) !== void 0;
     },
     start(source, lines, tokens, start, contentOffset, context) {
-      const match = definitionAt(source, lines, start, contentOffset);
-      if (!match) {
+      const lineEnd = lines.end(start);
+      const markerEnd = definitionMarkerEnd(source, contentOffset, lineEnd);
+      if (markerEnd === void 0) {
         return;
       }
-      const definitionLines = context.createLineView(lines, start, match.contentOffset, 0);
+      const bodyStart = trimLineWhitespaceStart(source, markerEnd, lineEnd);
+      const definitionLines = context.createLineView(lines, start, bodyStart, 0);
       let index = start + 1;
       let lazyParagraph: boolean | undefined;
       while (index < lines.length) {
@@ -120,22 +100,24 @@ export const blockStarts: BlockFeature["starts"] = [
       ) {
         definitionLines.pop();
       }
+      const label = source.slice(contentOffset + 2, markerEnd - 2);
+      const normalizedLabel = normalizeIdentifier(label);
       tokens.push(
         BlockKind.FootnoteDefinitionOpen,
         contentOffset,
-        match.markerEnd,
+        markerEnd,
         {
-          definitionKey: match.definitionKey,
+          definitionKey: footnoteDefinitionPrefix + normalizedLabel,
           value: {
-            label: match.label,
-            normalizedLabel: match.normalizedLabel,
+            label,
+            normalizedLabel,
           },
         },
       );
       context.scanBlockLines(source, definitionLines, tokens);
       const end = definitionLines.length > 0
         ? definitionLines.next(definitionLines.length - 1)
-        : match.markerEnd;
+        : markerEnd;
       tokens.push(BlockKind.FootnoteDefinitionClose, end, end);
       return index;
     },
