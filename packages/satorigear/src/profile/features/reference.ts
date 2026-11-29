@@ -1,16 +1,9 @@
 import { type BlockLines, isBlankLine, trimLineWhitespaceStart } from "../../block/lines.ts";
-import { BlockKind } from "../../constants/block.ts";
 import { Character } from "../../constants/character.ts";
 import { normalizeIdentifier, semanticText } from "../utils.ts";
 import type { BlockStart } from "../../block/profile.ts";
 import type { BlockScanContext } from "../../block/scanner.ts";
 import type { SyntaxFeature } from "../types.ts";
-
-interface LinkDefinitionFields {
-  destination: string;
-  label: string;
-  title: string | undefined;
-}
 
 interface LabelMatch {
   label: string;
@@ -319,42 +312,25 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
     endLine = match.endLine;
   }
 
-  // One leaf owns the whole definition, so the trailing newline stays implicit.
-  tokens.push(BlockKind.LinkDefinition, contentOffset, lines.end(endLine - 1), {
-    definitionKey: normalizeIdentifier(label),
-    value: {
-      destination,
-      label,
-      title,
-    } satisfies LinkDefinitionFields,
-  });
-  return endLine;
+  const identifier = normalizeIdentifier(label);
+  return {
+    node: {
+      type: "definition",
+      identifier,
+      label: semanticText(label),
+      url: semanticText(destination),
+      title: title === void 0 ? null : semanticText(title),
+      position: void 0,
+    },
+    nextLine: endLine,
+    start: contentOffset,
+    end: lines.end(endLine - 1),
+    definitionKey: identifier,
+  };
 };
 
 export const feature: SyntaxFeature = {
   block: {
-    builds: [
-      {
-        token: BlockKind.LinkDefinition,
-        build(tokenStart, context) {
-          const tokens = context.structure.tokens;
-          // This rule only builds leaves emitted with their parsed definition metadata.
-          const fields = tokens.value<LinkDefinitionFields>(tokenStart)!;
-          const definitionKey = tokens.definitionKey(tokenStart)!;
-          return {
-            type: "definition",
-            identifier: definitionKey,
-            label: semanticText(fields.label),
-            url: semanticText(fields.destination),
-            title: fields.title === void 0 ? null : semanticText(fields.title),
-            position: context.locator.positionAt(
-              tokens.start(tokenStart),
-              tokens.contentEnd(context.source, tokenStart),
-            ),
-          };
-        },
-      },
-    ],
     starts: [
       {
         codes: [

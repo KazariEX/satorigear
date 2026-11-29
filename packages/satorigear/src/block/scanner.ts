@@ -157,6 +157,9 @@ export class BlockScanContext {
                 offset: result.end,
               },
             };
+            if (result.definitionKey !== void 0) {
+              tokens.addDefinition(result.definitionKey);
+            }
             sequence.push(result.node);
           }
           else {

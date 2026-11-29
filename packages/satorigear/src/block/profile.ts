@@ -10,6 +10,7 @@ import type { BlockTokenStream } from "./tokens.ts";
 export interface DirectNode extends SourceSpan {
   node: Exclude<TopLevelContent, { children: unknown }>;
   nextLine: number;
+  definitionKey?: string;
 }
 
 export type BlockStart = (

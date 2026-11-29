@@ -1,5 +1,4 @@
 import { BlockKind, BlockRole } from "../constants/block.ts";
-import { Character } from "../constants/character.ts";
 import { emptySet } from "../primitives.ts";
 import type { DirectNode } from "./profile.ts";
 
@@ -113,7 +112,7 @@ export class BlockTokenStream implements DefinitionLookup {
       metadata[index] = meta;
       const definitionKey = meta.definitionKey;
       if (definitionKey !== void 0) {
-        this.#updateDefinitionCount(definitionKey, 1, false);
+        this.addDefinition(definitionKey);
       }
     }
   }
@@ -328,25 +327,6 @@ export class BlockTokenStream implements DefinitionLookup {
     return this.#fields[index * BlockTokenField.Stride | BlockTokenField.End];
   }
 
-  /** Returns the semantic content end before its trailing physical line ending. */
-  contentEnd(source: string, index: number): number {
-    const start = this.start(index);
-    const end = this.end(index);
-    if (end <= start) {
-      return end;
-    }
-    const code = source.charCodeAt(end - 1);
-    return code === Character.LineFeed
-      ? end - (
-        end > start + 1 && source.charCodeAt(end - 2) === Character.CarriageReturn
-          ? 2
-          : 1
-      )
-      : code === Character.CarriageReturn
-        ? end - 1
-        : end;
-  }
-
   node(index: number): DirectNode["node"] | undefined {
     return this.#metadata?.[index]?.node;
   }
@@ -361,8 +341,8 @@ export class BlockTokenStream implements DefinitionLookup {
     this.#metadata[index].value = value;
   }
 
-  definitionKey(index: number): string | undefined {
-    return this.#metadata?.[index]?.definitionKey;
+  addDefinition(key: string): void {
+    this.#updateDefinitionCount(key, 1, false);
   }
 
   #updateDefinitionCount(

@@ -332,7 +332,7 @@ const taskListStart: BlockStart = (source, lines, tokens, start, contentOffset, 
     let paragraph = item + 1;
     let contentKind = tokens.kind(paragraph);
     // Link definition leaves do not count as the item's first content block.
-    while (contentKind === BlockKind.LinkDefinition) {
+    while (contentKind === BlockKind.DirectNode && tokens.node(paragraph)?.type === "definition") {
       paragraph += tokens.nodeLength(paragraph);
       contentKind = tokens.kind(paragraph);
     }
