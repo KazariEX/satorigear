@@ -1,4 +1,5 @@
 import { decodeString } from "micromark-util-decode-string";
+import type { Code } from "mdast";
 import { createFence } from "../../block/fence.ts";
 import {
   type BlockLines,
@@ -12,17 +13,41 @@ import { InlineKind } from "../../constants/inline.ts";
 import { findClosingRunEnd, findMarkerRunEnd } from "../../inline/tokenizer.ts";
 import { appendInlineToken, inlineTokenData, inlineTokenText } from "../../inline/tokens.ts";
 import { hasInlinePadding, semanticText } from "../utils.ts";
-import type { BlockStartRegistration } from "../../block/profile.ts";
 import type { SyntaxFeature } from "../types.ts";
 
 const complexInfo = /[\\& \t]/g;
 const separator = /[ \t]/g;
+
+function buildFencedCode(info: string, value: string): Code {
+  complexInfo.lastIndex = 0;
+  let langEnd = complexInfo.test(info) ? complexInfo.lastIndex - 1 : -1;
+  if (langEnd >= 0) {
+    const code = info.charCodeAt(langEnd);
+    if (code === Character.Space || code === Character.CharacterTabulation) {
+      // Decoding the suffix leaves the first delimiter at its original offset.
+      info = semanticText(info);
+    }
+    else {
+      info = decodeString(info);
+      separator.lastIndex = langEnd;
+      langEnd = separator.test(info) ? separator.lastIndex - 1 : -1;
+    }
+  }
+  return {
+    type: "code",
+    lang: langEnd >= 0 ? info.slice(0, langEnd) : info || null,
+    meta: langEnd >= 0 && info.slice(trimLineWhitespaceStart(info, langEnd, info.length)) || null,
+    value,
+    position: void 0,
+  };
+}
 
 const backtickFence = createFence({
   marker: Character.GraveAccent,
   minimumLength: 3,
   normalizeEndings: true,
   allowMarkerInInfo: false,
+  build: buildFencedCode,
 });
 
 const tildeFence = createFence({
@@ -30,6 +55,7 @@ const tildeFence = createFence({
   minimumLength: 3,
   normalizeEndings: true,
   allowMarkerInInfo: true,
+  build: buildFencedCode,
 });
 
 export function codeFenceClosingLine(
@@ -102,43 +128,8 @@ export const feature: SyntaxFeature = {
           };
         },
       },
-      ...[backtickFence, tildeFence].map<BlockStartRegistration>((fence) => ({
-        codes: fence.codes,
-        interrupt: fence.interrupt,
-        start(source, lines, tokens, start, offset) {
-          const match = fence.match(source, lines, start, offset);
-          if (!match) {
-            return;
-          }
-          let info = match.info;
-          complexInfo.lastIndex = 0;
-          let langEnd = complexInfo.test(info) ? complexInfo.lastIndex - 1 : -1;
-          if (langEnd >= 0) {
-            const code = info.charCodeAt(langEnd);
-            if (code === Character.Space || code === Character.CharacterTabulation) {
-              // Decoding the suffix leaves the first delimiter at its original offset.
-              info = semanticText(info);
-            }
-            else {
-              info = decodeString(info);
-              separator.lastIndex = langEnd;
-              langEnd = separator.test(info) ? separator.lastIndex - 1 : -1;
-            }
-          }
-          return {
-            node: {
-              type: "code",
-              lang: langEnd >= 0 ? info.slice(0, langEnd) : info || null,
-              meta: langEnd >= 0 && info.slice(trimLineWhitespaceStart(info, langEnd, info.length)) || null,
-              value: match.value,
-              position: void 0,
-            },
-            nextLine: match.nextLine,
-            start: offset,
-            end: match.end,
-          };
-        },
-      })),
+      backtickFence,
+      tildeFence,
     ],
   },
   inline: {

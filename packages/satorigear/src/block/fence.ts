@@ -1,28 +1,21 @@
 import { Character } from "../constants/character.ts";
 import { type BlockLines, physicalColumnAt, trimLineWhitespaceStart } from "./lines.ts";
-import type { BlockStartRegistration } from "./profile.ts";
+import type { BlockStartRegistration, DirectNode } from "./profile.ts";
 
 interface FenceOptions {
   marker: number;
   minimumLength: 2 | 3;
   normalizeEndings: boolean;
   allowMarkerInInfo: boolean;
+  build: (info: string, value: string) => DirectNode["node"];
 }
 
-interface FenceMatch {
-  value: string;
-  info: string;
-  nextLine: number;
-  end: number;
-}
-
-interface Fence extends Pick<BlockStartRegistration, "codes" | "interrupt"> {
+interface Fence extends BlockStartRegistration {
   closingLineAt: (source: string, lines: BlockLines, open: number, limit: number, offset: number) => number | undefined;
-  match: (source: string, lines: BlockLines, start: number, offset: number) => FenceMatch | undefined;
 }
 
 export function createFence(options: FenceOptions): Fence {
-  const { marker, minimumLength, allowMarkerInInfo, normalizeEndings } = options;
+  const { marker, minimumLength, allowMarkerInInfo, normalizeEndings, build } = options;
   const escaped = "\\u" + marker.toString(16).padStart(4, "0");
   const group = `(?:${escaped.repeat(minimumLength)})`;
   const remains = `${escaped}{0,${minimumLength - 1}}`;
@@ -47,7 +40,7 @@ export function createFence(options: FenceOptions): Fence {
         return findFenceClose(source, lines, open, limit, marker, markerEnd - offset, closing);
       }
     },
-    match(source, lines, start, offset) {
+    start(source, lines, tokens, start, offset) {
       const markerEnd = openingEnd(source, offset);
       if (markerEnd < 0) {
         return;
@@ -62,10 +55,10 @@ export function createFence(options: FenceOptions): Fence {
       const lineEnd = lines.end(start);
       const infoStart = trimLineWhitespaceStart(source, markerEnd, lineEnd);
       return {
+        node: build(source.slice(infoStart, lineEnd), content),
         nextLine: last + 1,
+        start: offset,
         end: !closed && lines.next(last) === source.length ? source.length : lines.end(last),
-        value: content,
-        info: source.slice(infoStart, lineEnd),
       };
     },
   };
