@@ -11,7 +11,7 @@ import {
   setInlineTokenData,
 } from "../../../inline/tokens.ts";
 import { isSpaceTabOrLineEnding } from "../../utils.ts";
-import { attributesEnd, mergeAttributes, parseAttributes } from "./shared.ts";
+import { attributesEnd, parseAttributes } from "./shared.ts";
 import type { InlineFeature } from "../../../inline/profile.ts";
 import type { Attributes } from "./types.ts";
 
@@ -131,37 +131,23 @@ export const inlineBuilds: InlineFeature["builds"] = [
       if (!previous) {
         return false;
       }
-      const parsed = parseAttributes(
-        context.view.text,
-        inlineTokenStart(context.tokens, tokenIndex),
-      );
       const flags = inlineTokenData(context.tokens, tokenIndex);
       const terminal = Boolean(flags & AttributeFlag.Terminal);
       const detached = Boolean(flags & AttributeFlag.Detached);
-      if (
-        terminal && (
-          detached ||
-          previous.type === "text" ||
-          target.attributes !== void 0
-        )
-      ) {
-        if (target.attributes) {
-          mergeAttributes(target.attributes, parsed);
-        }
-        else {
-          target.attributes = parsed;
-        }
-        return true;
-      }
+      const owner = terminal && (
+        detached || previous.type === "text" || target.attributes !== void 0
+      )
+        ? target
+        : previous;
       // mdast extensions may declare unrelated `attributes` shapes; this parser only emits ours.
-      const attributes = previous.attributes as Attributes | undefined;
-      if (attributes) {
-        mergeAttributes(attributes, parsed);
+      owner.attributes = parseAttributes(
+        context.view.text,
+        inlineTokenStart(context.tokens, tokenIndex),
+        owner.attributes,
+      );
+      if (owner === previous) {
+        previous.position!.end = context.locator.locationAt(sourceSpan.end);
       }
-      else {
-        previous.attributes = parsed;
-      }
-      previous.position!.end = context.locator.locationAt(sourceSpan.end);
       return true;
     },
   },

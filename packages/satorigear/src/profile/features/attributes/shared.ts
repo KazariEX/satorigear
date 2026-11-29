@@ -29,12 +29,6 @@ function assignAttribute(attributes: Attributes, name: string, value: AttributeV
   }
 }
 
-export function mergeAttributes(target: Attributes, source: Attributes): void {
-  for (const key in source) {
-    assignAttribute(target, key, source[key]);
-  }
-}
-
 function scanUntil(source: string, offset: number, limit: number, stops: Set<number>): number {
   while (offset < limit) {
     const code = source.charCodeAt(offset);
@@ -214,9 +208,8 @@ export function attributesEnd(source: string, start: number, limit = source.leng
   return scanAttributes(source, start, void 0, limit);
 }
 
-/** Materializes syntax previously accepted by {@link attributesEnd}. */
-export function parseAttributes(source: string, start: number): Attributes {
-  const attributes: Attributes = {};
+/** Applies a bag accepted by {@link attributesEnd} to new or existing attributes. */
+export function parseAttributes(source: string, start: number, attributes: Attributes = {}): Attributes {
   scanAttributes(source, start, attributes);
   return attributes;
 }
