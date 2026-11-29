@@ -247,7 +247,7 @@ export class BlockScanner {
   }
 
   #reset(source: string): void {
-    this.#lines.scan(source, true);
+    this.#lines.scan(source);
     this.tokens.reset();
   }
 

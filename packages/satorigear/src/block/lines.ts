@@ -153,7 +153,7 @@ class Latin1 {
 }
 
 class Index0 {
-  static scan(source: string, fields: Int32Array): ScanningResult {
+  static scan(source: string, fields: Int32Array, sourceOffset: number): ScanningResult {
     let field = 0;
     let start = 0;
     let lf = source.indexOf("\n");
@@ -181,9 +181,9 @@ class Index0 {
       if (field >= fields.length) {
         fields = growLineFields(fields, field + BlockLineField.Stride);
       }
-      fields[field | BlockLineField.Start] = start;
-      fields[field | BlockLineField.End] = end;
-      fields[field | BlockLineField.Next] = next;
+      fields[field | BlockLineField.Start] = sourceOffset + start;
+      fields[field | BlockLineField.End] = sourceOffset + end;
+      fields[field | BlockLineField.Next] = sourceOffset + next;
       field += BlockLineField.Stride;
       start = next;
     }
@@ -211,13 +211,13 @@ export class BlockLines implements SourceLocator {
   }
 
   /** Rebuilds the physical line index while retaining its backing store. */
-  scan(source: string, scratch = false): void {
+  scan(source: string): void {
     this.#locatorLine = 1;
     this.#sourceLength = source.length;
     const fields = growLineFields(this.#fields, getLineCapacity(source.length) * BlockLineField.Stride);
-    const result = scratch && ScratchView.supports
+    const result = ScratchView.supports
       ? Latin1.scan(source, fields)
-      : Index0.scan(source, fields);
+      : Index0.scan(source, fields, 0);
     this.#fields = result.fields;
     this.#length = result.length;
     this.#normalized = result.normalized;
@@ -484,11 +484,8 @@ export class BlockLines implements SourceLocator {
     const restartOffset = prefixEnd === 0 ? 0 : this.start(prefixEnd);
     // Isolate the rebuilt range so a trailing CR cannot consume an LF outside it.
     const changedSource = nextSource.slice(restartOffset, newSuffixOffset);
-    const changed = new BlockLines(0, getLineCapacity(changedSource.length));
-    changed.scan(changedSource);
-    if (restartOffset !== 0) {
-      changed.#shiftPositions(0, restartOffset);
-    }
+    const capacity = getLineCapacity(changedSource.length);
+    const changed = Index0.scan(changedSource, new Int32Array(capacity * BlockLineField.Stride), restartOffset);
     const nextSuffix = prefixEnd + changed.length;
     const length = nextSuffix + this.#length - suffix;
     const fields = this.#fields = growLineFields(this.#fields, length * BlockLineField.Stride);
@@ -500,12 +497,12 @@ export class BlockLines implements SourceLocator {
       );
     }
     fields.set(
-      changed.#fields.subarray(0, changed.length * BlockLineField.Stride),
+      changed.fields.subarray(0, changed.length * BlockLineField.Stride),
       prefixEnd * BlockLineField.Stride,
     );
     this.#length = length;
     this.#sourceLength = nextSource.length;
-    this.#normalized &&= changed.#normalized;
+    this.#normalized &&= changed.normalized;
     if (delta !== 0) {
       this.#shiftPositions(nextSuffix, delta);
     }
