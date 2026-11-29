@@ -175,14 +175,11 @@ function logicalFenceContent(
       offset++;
     }
     parts.push(
-      " ".repeat(Math.max(0, columns - indent)) + source.slice(offset, lineEnd) + (
-        index < last
-          ? normalizeEndings
-            ? "\n"
-            : source.slice(lineEnd, lines.next(index))
-          : ""
+      " ".repeat(Math.max(0, columns - indent)) + source.slice(
+        offset,
+        normalizeEndings || index >= last ? lineEnd : lines.next(index),
       ),
     );
   }
-  return parts.join("");
+  return parts.join(normalizeEndings ? "\n" : "");
 }
