@@ -60,6 +60,26 @@ describe("markdown document", () => {
     expect(document.tree).toBe(tree);
   });
 
+  it("shifts retained lines between reference rebuilds after an equal-width edit", () => {
+    const prefix = "intro words";
+    const document = parser.createDocument([
+      prefix,
+      "  > before",
+      "[k]",
+      "  > middle",
+      "[k]",
+      "  > after",
+    ].join("\r\n\r\n"));
+    const retained = [1, 3, 5].map((index) => document.tree.children[index]);
+    for (const text of ["[k]: /a\r\n  ", prefix]) {
+      document.edit([{ start: 0, end: prefix.length, text }]);
+      expect(document.tree).toEqual(parser.parse(document.source));
+      for (const [index, node] of retained.entries()) {
+        expect(document.tree.children[2 * index + 1]).toBe(node);
+      }
+    }
+  });
+
   it("replaces the whole document with a quoted thematic break", () => {
     const document = parser.createDocument("paragraph\n");
     const source = "> ___\n";

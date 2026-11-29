@@ -4,7 +4,7 @@ import { type BlockBuildContext, buildBlockNode, createBuildContext } from "./fr
 import { InlineRegionCursor, InlineRegionState, type ResolvedInlineRegion } from "./inline/region.ts";
 import { shiftTail } from "./primitives.ts";
 import type { SyntaxProfile } from "./profile/types.ts";
-import type { SourceLocation, SourceSpan } from "./source-view.ts";
+import type { SourcePosition, SourceSpan } from "./source-view.ts";
 
 export interface TextEdit extends SourceSpan {
   text: string;
@@ -20,10 +20,6 @@ export interface Document {
   readonly tree: Root;
 
   edit: (edits: readonly TextEdit[]) => EditResult;
-}
-
-interface PositionShift extends SourceLocation {
-  columnLine: number;
 }
 
 // Edit coordinates refer to the old source, so application and damage calculation share one forward pass.
@@ -59,24 +55,24 @@ function buildTreeBlock(
   return buildBlockNode(record.tokenStart, context);
 }
 
-function shiftLocation(location: SourceLocation, shift: PositionShift): void {
-  if (location.line === shift.columnLine) {
-    location.column += shift.column;
-  }
-  location.offset += shift.offset;
-  location.line += shift.line;
-}
-
-function shiftPositions(value: object, shift: PositionShift): void {
-  const { position, children } = value as {
-    children?: object[];
-    position: { start: SourceLocation; end: SourceLocation };
-  };
-  shiftLocation(position.start, shift);
-  shiftLocation(position.end, shift);
-  if (children) {
-    for (const child of children) {
-      shiftPositions(child, shift);
+function shiftPositions(
+  nodes: readonly object[],
+  start: number,
+  end: number,
+  offsetDelta: number,
+  lineDelta: number,
+): void {
+  for (let index = start; index < end; index++) {
+    const { position, children } = nodes[index] as {
+      children?: object[];
+      position: SourcePosition;
+    };
+    position.start.offset += offsetDelta;
+    position.start.line += lineDelta;
+    position.end.offset += offsetDelta;
+    position.end.line += lineDelta;
+    if (children) {
+      shiftPositions(children, 0, children.length, offsetDelta, lineDelta);
     }
   }
 }
@@ -159,37 +155,22 @@ export class DocumentImpl implements Document {
       children[index] = buildTreeBlock(records[index], regionsByBlock[index], context);
     }
 
-    // 3. Reconcile the retained suffix. Stable roots share one position shift;
-    // once positions converge, skip directly to any remaining definition-invalidated blocks.
-    let positionShift: PositionShift | undefined;
-    for (let index = newRebuildEnd; index < records.length; index++) {
-      if (invalidatedBlocks[invalidatedIndex] === index) {
-        children[index] = buildTreeBlock(records[index], regionsByBlock[index], context);
-        invalidatedIndex++;
-        continue;
-      }
-      if (!positionShift) {
-        const previousStart = children[index].position!.start as SourceLocation;
-        const nextStart = locator.locationAt(previousStart.offset + suffixOffsetDelta);
-        if (
-          nextStart.offset === previousStart.offset &&
-          nextStart.line === previousStart.line &&
-          nextStart.column === previousStart.column
-        ) {
-          break;
-        }
-        positionShift = {
-          offset: nextStart.offset - previousStart.offset,
-          line: nextStart.line - previousStart.line,
-          columnLine: previousStart.line,
-          column: nextStart.column - previousStart.column,
-        };
-      }
-      shiftPositions(children[index], positionShift);
-    }
+    // The scanner retains a suffix at a shared physical line start. Its columns stay
+    // fixed, and every retained line shifts by the same number of lines as EOF.
+    const end = locator.locationEnd();
+    const lineDelta = root.position ? end.line - root.position.end.line : 0;
+    const shifted = suffixOffsetDelta !== 0 || lineDelta !== 0;
+    let retainedStart = newRebuildEnd;
     while (invalidatedIndex < invalidatedBlocks.length) {
       const index = invalidatedBlocks[invalidatedIndex++];
+      if (retainedStart < index && shifted) {
+        shiftPositions(children, retainedStart, index, suffixOffsetDelta, lineDelta);
+      }
       children[index] = buildTreeBlock(records[index], regionsByBlock[index], context);
+      retainedStart = index + 1;
+    }
+    if (retainedStart < children.length && shifted) {
+      shiftPositions(children, retainedStart, children.length, suffixOffsetDelta, lineDelta);
     }
     root.position = {
       start: {
@@ -197,7 +178,7 @@ export class DocumentImpl implements Document {
         column: 1,
         offset: 0,
       },
-      end: locator.locationEnd(),
+      end,
     };
   }
 }
