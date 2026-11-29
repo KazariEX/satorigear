@@ -35,6 +35,69 @@ export function mergeAttributes(target: Attributes, source: Attributes): void {
   }
 }
 
+function scanUntil(source: string, offset: number, limit: number, stops: Set<number>): number {
+  while (offset < limit) {
+    const code = source.charCodeAt(offset);
+    if (code === Character.LineFeed || code === Character.CarriageReturn || stops.has(code)) {
+      break;
+    }
+    offset += code === Character.ReverseSolidus && offset + 1 < limit ? 2 : 1;
+  }
+  return offset;
+}
+
+function scanQuoted(source: string, offset: number, limit: number): number {
+  const quote = source.charCodeAt(offset++);
+  while (offset < limit) {
+    const code = source.charCodeAt(offset);
+    if (code === quote) {
+      return offset + 1;
+    }
+    if (code === Character.LineFeed || code === Character.CarriageReturn) {
+      break;
+    }
+    offset += code === Character.ReverseSolidus && offset + 1 < limit ? 2 : 1;
+  }
+  return -1;
+}
+
+function scanBracketed(source: string, offset: number, limit: number): number {
+  const stack = [brackets[source.charCodeAt(offset++)]];
+  while (offset < limit) {
+    const code = source.charCodeAt(offset);
+    if (code === Character.LineFeed || code === Character.CarriageReturn) {
+      break;
+    }
+    if (code === Character.ReverseSolidus && offset + 1 < limit) {
+      offset += 2;
+      continue;
+    }
+    if (
+      code === Character.QuotationMark ||
+      code === Character.Apostrophe ||
+      code === Character.GraveAccent
+    ) {
+      offset = scanQuoted(source, offset, limit);
+      if (offset < 0) {
+        break;
+      }
+      continue;
+    }
+    const nested = brackets[code];
+    if (nested) {
+      stack.push(nested);
+    }
+    else if (code === stack.at(-1)) {
+      stack.pop();
+      if (stack.length === 0) {
+        return offset + 1;
+      }
+    }
+    offset++;
+  }
+  return -1;
+}
+
 function scanAttributes(
   source: string,
   start: number,
@@ -49,71 +112,6 @@ function scanAttributes(
   }
   let offset = start + 1;
 
-  // Scans only advance ranges; validation never materializes attribute strings.
-  const scanUntil = (stops: Set<number>): void => {
-    while (offset < limit) {
-      const code = source.charCodeAt(offset);
-      if (code === Character.LineFeed || code === Character.CarriageReturn || stops.has(code)) {
-        break;
-      }
-      offset += code === Character.ReverseSolidus && offset + 1 < limit ? 2 : 1;
-    }
-  };
-
-  const scanQuoted = (quote: number): boolean => {
-    offset++;
-    while (offset < limit) {
-      const character = source.charCodeAt(offset);
-      if (
-        character === quote ||
-        character === Character.LineFeed ||
-        character === Character.CarriageReturn
-      ) {
-        break;
-      }
-      offset += character === Character.ReverseSolidus && offset + 1 < limit ? 2 : 1;
-    }
-    if (source.charCodeAt(offset) !== quote) {
-      return false;
-    }
-    offset++;
-    return true;
-  };
-
-  const scanBracketed = (close: number): boolean => {
-    const stack = [close];
-    offset++;
-    while (offset < limit && stack.length > 0) {
-      const code = source.charCodeAt(offset);
-      if (code === Character.LineFeed || code === Character.CarriageReturn) {
-        return false;
-      }
-      if (code === Character.ReverseSolidus && offset + 1 < limit) {
-        offset += 2;
-        continue;
-      }
-      if (
-        code === Character.QuotationMark ||
-        code === Character.Apostrophe ||
-        code === Character.GraveAccent
-      ) {
-        if (!scanQuoted(code)) {
-          return false;
-        }
-        continue;
-      }
-      const nested = brackets[code];
-      if (nested) {
-        stack.push(nested);
-      }
-      else if (code === stack.at(-1)) {
-        stack.pop();
-      }
-      offset++;
-    }
-    return stack.length === 0;
-  };
-
   while (offset < limit) {
     offset = trimLineWhitespaceStart(source, offset, limit);
     if (source.charCodeAt(offset) === Character.RightCurlyBracket) {
@@ -123,7 +121,7 @@ function scanAttributes(
     if (marker === Character.FullStop || marker === Character.NumberSign) {
       offset++;
       const valueStart = offset;
-      scanUntil(stops1);
+      offset = scanUntil(source, offset, limit, stops1);
       if (offset === valueStart) {
         return;
       }
@@ -181,20 +179,22 @@ function scanAttributes(
       character === Character.Apostrophe ||
       character === Character.GraveAccent
     ) {
-      if (!scanQuoted(character)) {
+      offset = scanQuoted(source, offset, limit);
+      if (offset < 0) {
         return;
       }
       valueStart++;
       valueEnd = offset - 1;
     }
     else if (character in brackets) {
-      if (!scanBracketed(brackets[character])) {
+      offset = scanBracketed(source, offset, limit);
+      if (offset < 0) {
         return;
       }
       valueEnd = offset;
     }
     else {
-      scanUntil(stops2);
+      offset = scanUntil(source, offset, limit, stops2);
       valueEnd = offset;
       if (valueEnd === valueStart) {
         return;
