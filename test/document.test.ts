@@ -450,4 +450,12 @@ describe("markdown document", () => {
       expect(document.tree).toEqual(streamParser.parse(document.source));
     }
   });
+
+  it("locates a rebuilt block that starts at the preceding footnote's end", () => {
+    const footnoteParser = createParser({ features: { footnote: true } });
+    const document = footnoteParser.createDocument("[^x]: note\n---\ntext");
+    const end = document.source.length;
+    document.edit([{ start: end, end, text: "!" }]);
+    expect(document.tree).toEqual(footnoteParser.parse(document.source));
+  });
 });

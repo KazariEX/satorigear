@@ -121,8 +121,9 @@ export class DocumentImpl implements Document {
     const root = this.#tree;
     const children = root.children;
     const rebuildStart = change?.stableBlockCount ?? 0;
-    const first = Math.min(rebuildStart, invalidatedBlocks[0] ?? rebuildStart);
-    const locator = this.#blockScanner.locator(children[first - 1]?.position?.end.line);
+    const firstChild = Math.min(rebuildStart, invalidatedBlocks[0] ?? rebuildStart);
+    const startLine = children[firstChild - 1]?.position?.end.line ?? 1;
+    const locator = this.#blockScanner.locator(startLine - 1);
 
     // Reuse one cursor across all rebuilt blocks; emitted nodes retain no build context.
     const context = createBuildContext(
