@@ -1,6 +1,6 @@
 import { Character } from "../constants/character.ts";
 
-const inlineColonBoundary = /[ \t\n\r\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}\p{P}]/u;
+const inlineColonBoundary = /(?<=[ \t\n\r\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}\p{P}])/uy;
 const nonSpaceAndLineEnding = /[^ \r\n]/;
 
 // A code point or a CRLF line ending occupies at most two UTF-16 units.
@@ -67,8 +67,8 @@ export function hasInlineColonBoundary(source: string, start: number): boolean {
   if (start <= 0) {
     return true;
   }
-  const previous = source[start - 1];
-  return previous !== ":" && inlineColonBoundary.test(previous);
+  inlineColonBoundary.lastIndex = start;
+  return source.charCodeAt(start - 1) !== Character.Colon && inlineColonBoundary.test(source);
 }
 
 export function hasInlinePadding(value: string): boolean {
