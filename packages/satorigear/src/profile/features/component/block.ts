@@ -192,15 +192,16 @@ function blockClose(
   source: string,
   lines: BlockLines,
   start: number,
+  end: number,
   opening: BlockOpening,
 ): BlockClosing | undefined {
   let depth = 0;
-  for (let index = start + 1; index < lines.length; index++) {
+  for (let index = start + 1; index < end; index++) {
     const contentOffset = lineIndentOffset(source, lines, index);
     if (contentOffset < 0) {
       continue;
     }
-    const close = codeFenceClosingLine(source, lines, index, lines.length, contentOffset);
+    const close = codeFenceClosingLine(source, lines, index, end, contentOffset);
     if (close !== void 0) {
       index = close;
       continue;
@@ -249,7 +250,7 @@ function nextSlot(
     }
     const nested = blockOpeningAt(source, lines, index, contentOffset, false);
     if (nested) {
-      index = blockClose(source, lines, index, nested)?.index ?? index;
+      index = blockClose(source, lines, index, end, nested)?.index ?? index;
     }
   }
 }
@@ -338,7 +339,7 @@ function createBlockStart(shorthand: boolean): BlockStart {
       tokens.push(BlockKind.BlockComponentClose, lineEnd, lineEnd);
       return start + 1;
     }
-    const closing = blockClose(source, lines, start, opening);
+    const closing = blockClose(source, lines, start, lines.length, opening);
     if (!closing) {
       context.retainLookahead(lines.next(lines.length - 1));
       return;

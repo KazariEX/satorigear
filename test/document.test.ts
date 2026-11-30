@@ -458,4 +458,16 @@ describe("markdown document", () => {
     document.edit([{ start: end, end, text: "!" }]);
     expect(document.tree).toEqual(footnoteParser.parse(document.source));
   });
+
+  it("keeps a slot when a nested fence closes outside its parent", () => {
+    const componentParser = createParser({ features: { component: true } });
+    const document = componentParser.createDocument("::Outer\n:::Inner\n#footer\n::\n\n# heading\n\ntext");
+    const end = document.source.length;
+    document.edit([{ start: end, end, text: "\n:::" }]);
+    const fresh = componentParser.parse(document.source);
+    expect(document.tree).toEqual(fresh);
+    expect(fresh.children[0]).toMatchObject({
+      children: [expect.anything(), { type: "blockComponent", attributes: { name: "footer" } }],
+    });
+  });
 });
