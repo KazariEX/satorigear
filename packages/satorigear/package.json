@@ -5,7 +5,10 @@
   "description": "Blazing fast Markdown parser with full incremental support that outputs MDAST",
   "author": "KazariEX",
   "license": "MIT",
-  "repository": "KazariEX/satorigear",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yggdrasilp/satorigear.git"
+  },
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"

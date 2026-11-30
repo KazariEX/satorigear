@@ -15,8 +15,8 @@
     src="https://img.shields.io/npm/dm/satorigear?color=EA7FA0&labelColor=232122"
     alt="[downloads]"
   ></a>
-  <a href="https://github.com/KazariEX/satorigear/blob/main/LICENSE"><img
-    src="https://img.shields.io/github/license/KazariEX/satorigear?color=EA7FA0&labelColor=232122"
+  <a href="https://github.com/yggdrasilp/satorigear/blob/main/LICENSE"><img
+    src="https://img.shields.io/github/license/yggdrasilp/satorigear?color=EA7FA0&labelColor=232122"
     alt="[license]"
   ></a>
 </p>
@@ -69,7 +69,7 @@ Benchmarked against Sätteri <sup>0.11.6</sup> and Remark (`mdast-util-from-mark
 
 <!-- benchmark:start environment -->
 
-> Median of 4 isolated mean-time runs at commit [`7076a95`](https://github.com/KazariEX/satorigear/commit/7076a95832c4fa9d764ad25f39aa8e518513e2b3) on Apple M3, node 26.13.1, arm64-darwin.
+> Median of 4 isolated mean-time runs at commit [`7076a95`](https://github.com/yggdrasilp/satorigear/commit/7076a95832c4fa9d764ad25f39aa8e518513e2b3) on Apple M3, node 26.13.1, arm64-darwin.
 > SatoriGear and Sätteri run in paired AB/BA order; comparisons are normalized to SatoriGear (↑ faster, ↓ slower). Lower time and higher throughput are better.
 
 <!-- benchmark:end -->
