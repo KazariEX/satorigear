@@ -162,27 +162,43 @@ function emitTableRow(
 function buildTableRow(tokenStart: number, context: BlockBuildContext): TableRow {
   const tokens = context.structure.tokens;
   const close = tokenStart + tokens.nodeLength(tokenStart) - 1;
-  const start = context.locator.locationAt(tokens.start(tokenStart));
-  const children: TableCell[] = [];
-  for (let cell = tokenStart + 1; cell < close;) {
-    const next = cell + tokens.nodeLength(cell);
-    const start = context.locator.locationAt(tokens.start(cell));
-    children.push({
+  const offset = tokens.start(tokenStart);
+  const start = context.locator.locationAt(offset);
+  const columnShift = start.column - offset;
+  // Each cell frame has one inline chunk, including empty cells.
+  const children = new Array<TableCell>((close - tokenStart - 1) >>> 1);
+  for (let index = 0; index < children.length; index++) {
+    const cell = tokenStart + 1 + index * 2;
+    const from = tokens.start(cell);
+    const to = tokens.start(cell + 2);
+    children[index] = {
       type: "tableCell",
       children: buildInlineFragment(cell, true, context).children,
       position: {
-        start,
-        end: context.locator.locationAt(tokens.start(next)),
+        start: {
+          line: start.line,
+          column: from + columnShift,
+          offset: from,
+        },
+        end: {
+          line: start.line,
+          column: to + columnShift,
+          offset: to,
+        },
       },
-    });
-    cell = next;
+    };
   }
+  const end = tokens.start(close);
   return {
     type: "tableRow",
     children,
     position: {
       start,
-      end: context.locator.locationAt(tokens.start(close)),
+      end: {
+        line: start.line,
+        column: end + columnShift,
+        offset: end,
+      },
     },
   };
 }
