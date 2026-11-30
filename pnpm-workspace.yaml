@@ -8,16 +8,16 @@ packages:
 
 catalog:
   "@types/mdast": ^4.0.4
-  "@types/node": ^26.6.6
+  "@types/node": ^26.6.11
   "@zinkawaii/eslint-config": ^0.5.5
   "@zinkawaii/scripts": ^0.0.6
   "@zinkawaii/tsconfig": ^0.1.0
   bumpp: ^12.3.0
   commonmark-spec: ^0.31.2
-  eslint: ^10.13.0
+  eslint: ^10.16.0
   mdast-util-from-markdown: ^2.1.0
   micromark-util-html-tag-name: ^2.0.1
   mitata: ^1.0.34
-  satteri: ^0.11.6
-  tsdown: ^0.23.4
-  vitest: ^5.0.5
+  satteri: ^0.11.7
+  tsdown: ^0.23.7
+  vitest: ^5.1.2
