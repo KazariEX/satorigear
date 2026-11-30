@@ -241,13 +241,24 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
   let listEnd = marker.end;
   let listSpread = false;
   let trailingBlank = false;
+  // Sibling items share this visitor. A nested list gets its own scan state.
+  let itemLines: BlockLines;
+  let itemSpread: boolean;
+  let previousEnd: number;
+  const visit = (lineStart: number, lineEnd: number): void => {
+    // A previous child can consume the blank that separates its successor.
+    itemSpread ||= previousEnd >= 0 && (
+      lineStart > previousEnd || isBlankLine(source, itemLines, previousEnd - 1)
+    );
+    previousEnd = lineEnd;
+  };
   while (marker?.delimiter === delimiter) {
     let sibling: ListMarker | undefined;
     // A trailing blank affects the list only when another sibling follows it.
     listSpread ||= trailingBlank;
     trailingBlank = false;
     tokens.push(BlockKind.ListItemOpen, marker.offset, marker.end);
-    const itemLines = context.createLineView(
+    itemLines = context.createLineView(
       lines,
       index,
       marker.contentOffset,
@@ -301,15 +312,9 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
       itemLines.pushLazy(lines, index);
       index++;
     }
-    let itemSpread = false;
-    let previousEnd = -1;
-    context.scanBlockLines(source, itemLines, tokens, (lineStart, lineEnd) => {
-      // Adjacent ranges can still be separated if the previous child consumed a trailing blank.
-      itemSpread ||= previousEnd >= 0 && (
-        lineStart > previousEnd || isBlankLine(source, itemLines, previousEnd - 1)
-      );
-      previousEnd = lineEnd;
-    });
+    previousEnd = -1;
+    itemSpread = false;
+    context.scanBlockLines(source, itemLines, tokens, visit);
     // Close positions exclude the terminal line ending; outer list scans retain it.
     const itemEnd = itemLines.length ? itemLines.end(itemLines.length - 1) : marker.end;
     // A frame's blank-separation summary is known only when its close is emitted.
