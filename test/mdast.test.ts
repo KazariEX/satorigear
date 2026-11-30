@@ -340,4 +340,29 @@ describe("markdown mdast conversion", () => {
       expect(parser.parse("~~~" + info).children[0]).toMatchObject({ type: "code", lang, meta });
     }
   });
+
+  it("keeps an unfinished inline comment as text", () => {
+    const document = parser.createDocument("before <!-- *draft*");
+    expect(document.tree).toEqual(parser.parse(document.source));
+    expect(document.tree.children[0]).toMatchObject({
+      children: [
+        { type: "text", value: "before <!-- " },
+        { type: "emphasis", children: [{ type: "text", value: "draft" }] },
+      ],
+    });
+
+    const end = document.source.length;
+    document.edit([{ start: end, end, text: " -->" }]);
+    expect(document.tree).toEqual(parser.parse(document.source));
+    expect(document.tree.children[0]).toMatchObject({
+      children: [{ type: "text", value: "before " }, { type: "html", value: "<!-- *draft* -->" }],
+    });
+
+    for (const [source, children] of [
+      ["before <!--@a.example>", [{ type: "text", value: "before <!--@a.example>" }]],
+      ["before <!--@a.example> tail -->", [{ type: "text", value: "before " }, { type: "html", value: "<!--@a.example> tail -->" }]],
+    ] as const) {
+      expect(parser.parse(source).children[0]).toMatchObject({ children });
+    }
+  });
 });
