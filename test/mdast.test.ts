@@ -282,4 +282,38 @@ describe("markdown mdast conversion", () => {
       }
     }
   });
+
+  it("reads continuation lines in resource and definition titles", () => {
+    const cases: [string, Record<string, unknown>][] = [
+      [
+        "[x](u \"first\nsecond\")",
+        { type: "paragraph", children: [{ type: "link", url: "u", title: "first\nsecond" }] },
+      ],
+      [
+        "> [x](u 'first\r\n>     &amp; second')",
+        { type: "blockquote", children: [{ children: [{ type: "link", url: "u", title: "first\r\n& second" }] }] },
+      ],
+      [
+        "[x]: u \"first\r\n    &amp; second\"",
+        { type: "definition", url: "u", title: "first\r\n& second" },
+      ],
+      [
+        "[x](u \"first\n\nsecond\")",
+        { type: "paragraph", children: [{ type: "text", value: "[x](u \"first" }] },
+      ],
+      [
+        "[a](u (first\n[b](v (second\\) line) tail [c](w (third))",
+        {
+          type: "paragraph",
+          children: [
+            { type: "text", value: "[a](u (first\n[b](v (second) line) tail " },
+            { type: "link", url: "w", title: "third" },
+          ],
+        },
+      ],
+    ];
+    for (const [source, expected] of cases) {
+      expect(parser.parse(source).children[0]).toMatchObject(expected);
+    }
+  });
 });

@@ -2,6 +2,7 @@ import { type BlockLines, isBlankLine, trimLineWhitespaceStart } from "../../blo
 import { Character } from "../../constants/character.ts";
 import { decodeString } from "../../inline/decode.ts";
 import { maximumLabelUnits, referenceIdentifier } from "../utils.ts";
+import { decodeLinkTitle } from "./link.ts";
 import type { BlockStart } from "../../block/profile.ts";
 import type { BlockScanContext } from "../../block/scanner.ts";
 import type { SyntaxFeature } from "../types.ts";
@@ -296,7 +297,7 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
       identifier,
       label: decodeString(label),
       url: decodeString(destination),
-      title: title === void 0 ? null : decodeString(title),
+      title: title === void 0 ? null : decodeLinkTitle(title),
       position: void 0,
     },
     nextLine: endLine,

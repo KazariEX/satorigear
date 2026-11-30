@@ -2,6 +2,7 @@ import type { PhrasingContent } from "mdast";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
 import { decodeString } from "../../inline/decode.ts";
+import { findPatternEnd } from "../../inline/tokenizer.ts";
 import {
   appendInlineToken,
   inlineTokenData,
@@ -73,31 +74,27 @@ function linkDestinationEnd(source: string, start: number, end: number): number 
   return end > start && depth === 0 ? end : -1;
 }
 
-function linkTitleEnd(source: string, start: number): number {
-  const marker = source.charCodeAt(start);
-  const close = marker === Character.LeftParenthesis ? Character.RightParenthesis : marker;
-  if (
-    marker !== Character.QuotationMark &&
-    marker !== Character.Apostrophe &&
-    marker !== Character.LeftParenthesis
-  ) {
-    return -1;
-  }
-  let end = start + 1;
-  while (end < source.length) {
-    const code = source.charCodeAt(end);
-    if (code === close) {
-      return end + 1;
-    }
-    if (code === Character.LineFeed || code === Character.CarriageReturn) {
-      return -1;
-    }
-    end += code === Character.ReverseSolidus && end + 1 < source.length ? 2 : 1;
-  }
-  return -1;
+const titleLineEnding = /[\r\n]/;
+const titleIndent = /(?<=[\r\n])[ \t]+/g;
+const titleTail = /(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^)\\]|\\.)*\))[ \t\r\n]*/sy;
+const destinationTail = /[^<\\()\t\n\r ]*\)?/y;
+
+export function decodeLinkTitle(source: string): string {
+  return decodeString(titleLineEnding.test(source) ? source.replace(titleIndent, "") : source);
 }
 
-const destinationTail = /[^<\\()\t\n\r ]*\)?/y;
+function resourceTail(source: string, destinationEnd: number): number {
+  const start = skipWhitespace(source, destinationEnd);
+  const marker = source.charCodeAt(start);
+  if (marker === Character.RightParenthesis) {
+    return start;
+  }
+  if (start === destinationEnd) {
+    return -1;
+  }
+  const tail = findPatternEnd(source, start, titleTail);
+  return source.charCodeAt(tail) === Character.RightParenthesis ? tail : -1;
+}
 
 function scanLinkTail(source: string, start: number, tokens: number[]): number {
   if (source.charCodeAt(start + 1) !== Character.LeftParenthesis) {
@@ -119,19 +116,8 @@ function scanLinkTail(source: string, start: number, tokens: number[]): number {
     if (destinationEnd < 0) {
       return -1;
     }
-    offset = destinationEnd;
-    const whitespaceEnd = skipWhitespace(source, offset);
-    if (whitespaceEnd > offset && source.charCodeAt(whitespaceEnd) !== Character.RightParenthesis) {
-      const titleEnd = linkTitleEnd(source, whitespaceEnd);
-      if (titleEnd < 0) {
-        return -1;
-      }
-      offset = skipWhitespace(source, titleEnd);
-    }
-    else {
-      offset = whitespaceEnd;
-    }
-    if (source.charCodeAt(offset) !== Character.RightParenthesis) {
+    offset = resourceTail(source, destinationEnd);
+    if (offset < 0) {
       return -1;
     }
   }
@@ -220,7 +206,7 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
           while (isSpaceTabOrLineEnding(source.charCodeAt(titleEnd - 1))) {
             titleEnd--;
           }
-          title = decodeString(source.slice(titleStart + 1, titleEnd - 1));
+          title = decodeLinkTitle(source.slice(titleStart + 1, titleEnd - 1));
         }
       }
       const url = decodeString(source.slice(start, destinationEnd));
