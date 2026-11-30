@@ -155,15 +155,14 @@ export class InlineRegionState {
         regionsByBlock[blockIndex] = emptyArray;
         continue;
       }
-      const tokenEnd = tokenStart + blockLength;
-      const regions: InlineRegion[] = [];
+      let regions: InlineRegion[] | undefined;
       // Only frames that directly own inline chunks contribute regions.
-      for (let token = tokenStart; token < tokenEnd; token++) {
+      for (let token = tokenStart; token < tokenStart + blockLength; token++) {
         const nodeLength = tokens.nodeLength(token);
         if (nodeLength <= 1 || tokens.kind(token + 1) !== BlockKind.InlineChunk) {
           continue;
         }
-        const regionIndex = regions.length;
+        const regionIndex = regions?.length ?? 0;
         let candidate = previousRegions?.[regionIndex];
         if (!candidate && tokenChange && blockIndex >= oldRecordStart) {
           const previousTokenStart = token < tokenChange.oldStart
@@ -184,13 +183,15 @@ export class InlineRegionState {
         const view = new SourceView();
         view.reset(source, tokens, token, nodeLength);
         const region = this.#resolver.update(candidate, token, view, definitionMembershipChanges, change === void 0);
-        regions.push(region);
+        regions?.push(region) ?? (
+          regions = [region]
+        );
         token += nodeLength - 1;
       }
 
       // Token-equivalent records before the narrowed damage can reuse region caches,
       // but the scanner's rebuilt interval still requires corresponding tree rebuilds.
-      regionsByBlock[blockIndex] = regions;
+      regionsByBlock[blockIndex] = regions ?? emptyArray;
     }
 
     // 3. Shift the retained suffix only after displaced-region correspondence is complete.
