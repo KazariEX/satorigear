@@ -12,7 +12,7 @@ import {
 import { emptyArray } from "../primitives.ts";
 import { attributesEnd } from "./features/attributes/shared.ts";
 import { footnoteLabelAt } from "./features/footnote/shared.ts";
-import { isSpaceTabOrLineEnding, normalizeIdentifier } from "./utils.ts";
+import { referenceIdentifier } from "./utils.ts";
 import type { DefinitionLookup } from "../block/tokens.ts";
 
 export interface InlineResolverOptions {
@@ -27,50 +27,9 @@ export type InlineResolver = (
   consume?: boolean,
 ) => InlineTokenStream;
 
-function referenceLabelEnd(source: string, start: number): number {
-  if (source.charCodeAt(start) !== Character.LeftSquareBracket) {
-    return -1;
-  }
-  let offset = start + 1;
-  if (source.charCodeAt(offset) === Character.RightSquareBracket) {
-    return offset + 1;
-  }
-  let characters = 0;
-  let hasContent = false;
-  while (offset < source.length && characters < 999) {
-    const code = source.charCodeAt(offset);
-    if (code === Character.RightSquareBracket) {
-      return hasContent ? offset + 1 : -1;
-    }
-    if (code === Character.LeftSquareBracket) {
-      return -1;
-    }
-    if (code === Character.ReverseSolidus) {
-      if (offset + 1 >= source.length) {
-        return -1;
-      }
-      hasContent = true;
-      offset += 2;
-    }
-    else {
-      hasContent ||= !isSpaceTabOrLineEnding(code);
-      offset++;
-    }
-    characters++;
-  }
-  return -1;
-}
-
-// Unicode mode counts surrogate pairs once; dotAll includes line endings in the label.
-const withinLabelLimit = /^.{1,999}$/su;
-const acceptedLabel = /[^ \t\r\n]/;
-
-function acceptsShortcutLabel(label: string): boolean {
-  // Above 999 code units a valid label necessarily contains a nonblank surrogate pair.
-  return label.length > 999
-    ? label.length <= 2 * 999 && withinLabelLimit.test(label)
-    : acceptedLabel.test(label);
-}
+// Probes start at the "[" of "][". A label body cannot consume both adjacent
+// brackets, even if the first is escaped, so later probes never rescan a suffix.
+const referenceTail = /\[(?:[^[\]\\]|\\[\s\S])*\]/y;
 
 function opensComponentLabel(tokens: InlineTokenStream, open: number): boolean {
   return open > 0 &&
@@ -135,20 +94,21 @@ function matchedLinkEnd(
   if (!definitions.hasDefinitions()) {
     return -1;
   }
-  const contentStart = inlineTokenEnd(tokens, open);
-  const contentEnd = inlineTokenStart(tokens, close);
-  const labelEnd = referenceLabelEnd(source, end);
-  if (labelEnd > 0) {
-    const label = labelEnd === end + 2
-      ? source.slice(contentStart, contentEnd)
-      : source.slice(end + 1, labelEnd - 1);
-    return definitions.hasDefinition(normalizeIdentifier(label)) ? labelEnd : -1;
+  referenceTail.lastIndex = end;
+  let suffixEnd = referenceTail.test(source) ? referenceTail.lastIndex : -1;
+  let identifier = suffixEnd > end + 2 ? referenceIdentifier(source.slice(end + 1, suffixEnd - 1)) : "";
+  if (!identifier) {
+    if (suffixEnd !== end + 2) {
+      if (lastVisibleOpener > open) {
+        return -1;
+      }
+      suffixEnd = end;
+    }
+    identifier = referenceIdentifier(
+      source.slice(inlineTokenEnd(tokens, open), inlineTokenStart(tokens, close)),
+    );
   }
-  if (lastVisibleOpener > open) {
-    return -1;
-  }
-  const label = source.slice(contentStart, contentEnd);
-  return acceptsShortcutLabel(label) && definitions.hasDefinition(normalizeIdentifier(label)) ? end : -1;
+  return definitions.hasDefinition(identifier) ? suffixEnd : -1;
 }
 
 function setBoundary(tokens: number[], index: number, kind: InlineKind, end: number): void {

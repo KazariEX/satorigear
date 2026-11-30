@@ -247,4 +247,28 @@ describe("markdown mdast conversion", () => {
       ],
     }]);
   });
+
+  it.each([
+    "a".repeat(999),
+    "🙂".repeat(999),
+    "a".repeat(997) + "\\]",
+    "a".repeat(995) + "\r\n\\]🙂",
+  ])("resolves a full reference at the label limit", (label) => {
+    const source = `[text][${label}]\n\n[${label}]: /url`;
+    expect(parser.parse(source).children).toMatchObject([
+      { children: [{ type: "linkReference", referenceType: "full" }] },
+      { type: "definition" },
+    ]);
+  });
+
+  it("checks the raw label length before definition lookup", () => {
+    const long = "a" + " ".repeat(997) + "\\]";
+    for (const reference of [`[text][${long}]`, `[${long}][]`]) {
+      const source = `${reference}\n\n[a \\]]: /url`;
+      expect(parser.parse(source).children[0]).toMatchObject({
+        children: [{ type: "text", value: reference.replace("\\]", "]") }],
+      });
+    }
+    expect(parser.parse(`[${long}]: /url`).children[0].type).toBe("paragraph");
+  });
 });

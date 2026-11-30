@@ -1,7 +1,7 @@
 import { type BlockLines, isBlankLine, trimLineWhitespaceStart } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
 import { decodeString } from "../../inline/decode.ts";
-import { normalizeIdentifier } from "../utils.ts";
+import { maximumLabelUnits, referenceIdentifier } from "../utils.ts";
 import type { BlockStart } from "../../block/profile.ts";
 import type { BlockScanContext } from "../../block/scanner.ts";
 import type { SyntaxFeature } from "../types.ts";
@@ -38,19 +38,13 @@ function scanMultilineLabel(
 ): LabelMatch | undefined {
   let lineIndex = startIndex;
   let label = "";
-  let labelLength = offset - labelStart;
-  if (labelLength > 999) {
-    return;
-  }
-  let labelHasContent = trimLineWhitespaceStart(source, labelStart, offset) < offset;
 
   while (true) {
     const lineEnd = lines.end(lineIndex);
-    while (offset < lineEnd) {
+    const limit = Math.min(lineEnd, labelStart + maximumLabelUnits - label.length + 1);
+    while (offset < limit) {
       const code = source.charCodeAt(offset);
       if (code === Character.ReverseSolidus && offset + 1 < lineEnd) {
-        labelHasContent = true;
-        labelLength += 2;
         offset += 2;
         continue;
       }
@@ -58,7 +52,7 @@ function scanMultilineLabel(
         return;
       }
       if (code === Character.RightSquareBracket) {
-        if (source.charCodeAt(offset + 1) === Character.Colon && labelHasContent) {
+        if (source.charCodeAt(offset + 1) === Character.Colon) {
           return {
             label: label + source.slice(labelStart, offset),
             lineIndex,
@@ -67,17 +61,15 @@ function scanMultilineLabel(
         }
         return;
       }
-      if (code !== Character.Space && code !== Character.CharacterTabulation) {
-        labelHasContent = true;
-      }
-      if (++labelLength > 999) {
-        return;
-      }
       offset++;
     }
     const nextLine = lineIndex + 1;
     context.retainLookahead(nextLine < lines.length ? lines.end(nextLine) : lines.next(lineIndex));
-    if (nextLine >= lines.length || isBlankLine(source, lines, nextLine) || ++labelLength > 999) {
+    if (
+      label.length + lines.next(lineIndex) - labelStart > maximumLabelUnits ||
+      nextLine >= lines.length ||
+      isBlankLine(source, lines, nextLine)
+    ) {
       return;
     }
     label += source.slice(labelStart, lines.next(lineIndex));
@@ -208,11 +200,7 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
   let offset: number;
   const stopCode = stop < firstLineEnd ? source.charCodeAt(stop) : 0;
   if (stopCode === Character.RightSquareBracket) {
-    if (
-      source.charCodeAt(stop + 1) !== Character.Colon ||
-      stop - labelStart > 999 ||
-      trimLineWhitespaceStart(source, labelStart, stop) === stop
-    ) {
+    if (source.charCodeAt(stop + 1) !== Character.Colon) {
       return;
     }
     label = source.slice(labelStart, stop);
@@ -238,6 +226,10 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
     offset = match.offset;
   }
 
+  const identifier = referenceIdentifier(label);
+  if (!identifier) {
+    return;
+  }
   let lineEnd = lines.end(lineIndex);
   offset = trimLineWhitespaceStart(source, offset, lineEnd);
   if (offset === lineEnd) {
@@ -298,7 +290,6 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
     endLine = match.endLine;
   }
 
-  const identifier = normalizeIdentifier(label);
   return {
     node: {
       type: "definition",

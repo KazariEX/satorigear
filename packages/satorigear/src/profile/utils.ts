@@ -3,6 +3,22 @@ import { Character } from "../constants/character.ts";
 const inlineColonBoundary = /[ \t\n\r\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}\p{P}]/u;
 const nonSpaceAndLineEnding = /[^ \r\n]/;
 
+// A code point or a CRLF line ending occupies at most two UTF-16 units.
+export const maximumLabelUnits = 2 * 999;
+const labelCharacters = /^.{1,999}$/su;
+
+// Definitions and references both validate the raw label before folding whitespace.
+export function referenceIdentifier(label: string): string {
+  if (
+    label.length > 999 && (
+      label.length > maximumLabelUnits || !labelCharacters.test(label.replaceAll("\r\n", "\n"))
+    )
+  ) {
+    return "";
+  }
+  return normalizeIdentifier(label);
+}
+
 export function isAsciiDigit(code: number): boolean {
   return code >= Character.DigitZero && code <= Character.DigitNine;
 }
