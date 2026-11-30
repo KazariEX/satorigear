@@ -316,4 +316,14 @@ describe("markdown mdast conversion", () => {
       expect(parser.parse(source).children[0]).toMatchObject(expected);
     }
   });
+
+  it("splits fenced code info before it decodes character references", () => {
+    for (const [info, lang, meta] of [
+      ["a&#32;b", "a b", null],
+      ["a&#32;b rest", "a b", "rest"],
+      ["a &#32;rest", "a", " rest"],
+    ] as const) {
+      expect(parser.parse("~~~" + info).children[0]).toMatchObject({ type: "code", lang, meta });
+    }
+  });
 });

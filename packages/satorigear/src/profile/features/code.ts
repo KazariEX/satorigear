@@ -1,12 +1,6 @@
 import type { Code } from "mdast";
 import { createFence } from "../../block/fence.ts";
-import {
-  type BlockLines,
-  isBlankLine,
-  lineIndentOffset,
-  physicalColumnAt,
-  trimLineWhitespaceStart,
-} from "../../block/lines.ts";
+import { type BlockLines, isBlankLine, lineIndentOffset, physicalColumnAt } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
 import { decodeString } from "../../inline/decode.ts";
@@ -15,27 +9,26 @@ import { appendInlineToken, inlineTokenData, inlineTokenText } from "../../inlin
 import { hasInlinePadding } from "../utils.ts";
 import type { SyntaxFeature } from "../types.ts";
 
-const complexInfo = /[\\& \t]/g;
-const separator = /[ \t]/g;
+const complexInfo = /[\\& \t]/;
+const separator = /[ \t]+/;
 
 function buildFencedCode(info: string, value: string): Code {
-  complexInfo.lastIndex = 0;
-  let langEnd = complexInfo.test(info) ? complexInfo.lastIndex - 1 : -1;
-  if (langEnd >= 0) {
-    const code = info.charCodeAt(langEnd);
-    info = decodeString(info);
-    if (code !== Character.Space && code !== Character.CharacterTabulation) {
-      separator.lastIndex = langEnd;
-      langEnd = separator.test(info) ? separator.lastIndex - 1 : -1;
-    }
-  }
-  return {
+  const node: Code = {
     type: "code",
-    lang: langEnd >= 0 ? info.slice(0, langEnd) : info || null,
-    meta: langEnd >= 0 && info.slice(trimLineWhitespaceStart(info, langEnd, info.length)) || null,
+    lang: info || null,
+    meta: null,
     value,
     position: void 0,
   };
+  if (info && complexInfo.test(info)) {
+    const match = separator.exec(info);
+    if (match) {
+      node.meta = decodeString(info.slice(match.index + match[0].length)) || null;
+      info = info.slice(0, match.index);
+    }
+    node.lang = decodeString(info) || null;
+  }
+  return node;
 }
 
 const backtickFence = createFence({
