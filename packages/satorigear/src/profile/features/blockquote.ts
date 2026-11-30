@@ -51,7 +51,9 @@ export const feature: SyntaxFeature = {
             children,
             position: {
               start,
-              end: context.locator.locationAt(tokens.end(close)),
+              end: context.locator.locationAt(
+                Math.max(tokens.end(close), children.at(-1)?.position?.end.offset ?? 0),
+              ),
             },
           };
         },

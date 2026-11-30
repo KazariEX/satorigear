@@ -271,4 +271,15 @@ describe("markdown mdast conversion", () => {
     }
     expect(parser.parse(`[${long}]: /url`).children[0].type).toBe("paragraph");
   });
+
+  it("includes a quoted child's final line ending in the quote position", () => {
+    for (const source of ["><!--\r\n", "> ```\n"]) {
+      const end = { line: 2, column: 1, offset: source.length };
+      const quote = parser.parse(source).children[0];
+      expect(quote).toMatchObject({ position: { end }, children: [{ position: { end } }] });
+      if (quote.type === "blockquote") {
+        expect(quote.position!.end).not.toBe(quote.children[0].position!.end);
+      }
+    }
+  });
 });
