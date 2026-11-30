@@ -1,9 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { Root } from "mdast";
-import {
-  createParser,
-  type Document,
-} from "../../packages/satorigear/src/index.ts";
+import { createParser, type Document } from "../../packages/satorigear/src/index.ts";
 
 const parser = createParser({ features: { attributes: true } });
 const bindingParser = createParser({ features: { attributes: true, binding: true } });
@@ -173,6 +170,13 @@ describe("attributes", () => {
     expect(document.tree).toEqual(parser.parse(document.source));
     expect(document.tree.children[0]).toMatchObject({
       children: [{ type: "strong", attributes: { class: "new", ":bright": "true" } }],
+    });
+  });
+
+  it("separates shorthand and unquoted attributes with tabs", () => {
+    const source = "text {.wide\t#main\ttone=calm\tlang=en}";
+    expect(parser.parse(source).children[0]).toMatchObject({
+      attributes: { class: "wide", id: "main", tone: "calm", lang: "en" },
     });
   });
 });

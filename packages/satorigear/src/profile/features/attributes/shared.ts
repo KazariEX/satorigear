@@ -1,6 +1,6 @@
 import { trimLineWhitespaceStart } from "../../../block/lines.ts";
 import { Character } from "../../../constants/character.ts";
-import { isAsciiDigit, isAsciiLetter } from "../../utils.ts";
+import { isAsciiDigit, isAsciiLetter, isSpaceTabOrLineEnding } from "../../utils.ts";
 import type { Attributes, AttributeValue } from "./types.ts";
 
 const brackets = {
@@ -8,17 +8,6 @@ const brackets = {
   [Character.LeftCurlyBracket as number]: Character.RightCurlyBracket,
   [Character.LeftParenthesis as number]: Character.RightParenthesis,
 };
-
-const stops1 = new Set([
-  Character.Space,
-  Character.NumberSign,
-  Character.FullStop,
-  Character.RightCurlyBracket,
-]);
-const stops2 = new Set([
-  Character.Space,
-  Character.RightCurlyBracket,
-]);
 
 function assignAttribute(attributes: Attributes, name: string, value: AttributeValue): void {
   if (name === "class" && typeof value === "string" && typeof attributes.class === "string") {
@@ -29,10 +18,14 @@ function assignAttribute(attributes: Attributes, name: string, value: AttributeV
   }
 }
 
-function scanUntil(source: string, offset: number, limit: number, stops: Set<number>): number {
+function scanUntil(source: string, offset: number, limit: number, shorthand: boolean): number {
   while (offset < limit) {
     const code = source.charCodeAt(offset);
-    if (code === Character.LineFeed || code === Character.CarriageReturn || stops.has(code)) {
+    if (
+      isSpaceTabOrLineEnding(code) ||
+      code === Character.RightCurlyBracket ||
+      shorthand && (code === Character.NumberSign || code === Character.FullStop)
+    ) {
       break;
     }
     offset += code === Character.ReverseSolidus && offset + 1 < limit ? 2 : 1;
@@ -115,7 +108,7 @@ function scanAttributes(
     if (marker === Character.FullStop || marker === Character.NumberSign) {
       offset++;
       const valueStart = offset;
-      offset = scanUntil(source, offset, limit, stops1);
+      offset = scanUntil(source, offset, limit, true);
       if (offset === valueStart) {
         return;
       }
@@ -188,7 +181,7 @@ function scanAttributes(
       valueEnd = offset;
     }
     else {
-      offset = scanUntil(source, offset, limit, stops2);
+      offset = scanUntil(source, offset, limit, false);
       valueEnd = offset;
       if (valueEnd === valueStart) {
         return;
