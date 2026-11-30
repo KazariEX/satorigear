@@ -63,6 +63,7 @@ class InlineRegionResolver implements DefinitionLookup {
     tokenStart: number,
     view: SourceView,
     changes: ReadonlySet<string>,
+    initial?: boolean,
   ): InlineRegion {
     if (previous && previous.view.text === view.text) {
       previous.tokenStart = tokenStart;
@@ -70,7 +71,7 @@ class InlineRegionResolver implements DefinitionLookup {
       this.updateDefinitions(previous, changes);
       return previous;
     }
-    const rawTokens = view.tokenize(this.#profile.tokenize);
+    const rawTokens = view.tokenize(this.#profile.tokenize, initial);
     const tokens = this.#resolve(view, rawTokens);
     return {
       tokenStart,
@@ -182,7 +183,8 @@ export class InlineRegionState {
         }
         const view = new SourceView();
         view.reset(source, tokens, token, nodeLength);
-        regions.push(this.#resolver.update(candidate, token, view, definitionMembershipChanges));
+        const region = this.#resolver.update(candidate, token, view, definitionMembershipChanges, change === void 0);
+        regions.push(region);
         token += nodeLength - 1;
       }
 

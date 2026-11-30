@@ -1,3 +1,4 @@
+import { ScratchView } from "./block/scratch.ts";
 import { BlockKind, boundaryBreak } from "./constants/block.ts";
 import type { BlockTokenStream } from "./block/tokens.ts";
 import type { InlineTokenizer } from "./inline/tokenizer.ts";
@@ -85,7 +86,7 @@ export class SourceView {
     return tokenize(
       this.text,
       this.#withBoundaryBreak,
-      !scratch || this.#withBoundaryBreak
+      this.#withBoundaryBreak || !(scratch && ScratchView.supports)
         ? void 0
         : this.#mappings,
     );

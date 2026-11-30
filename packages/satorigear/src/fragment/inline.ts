@@ -1,6 +1,5 @@
 import type { PhrasingContent, Text } from "mdast";
 import { trimLineWhitespaceEnd } from "../block/lines.ts";
-import { ScratchView } from "../block/scratch.ts";
 import { BlockKind } from "../constants/block.ts";
 import { InlineKind, InlineRole } from "../constants/inline.ts";
 import {
@@ -317,7 +316,7 @@ export function buildInlineFragment(
 
     view = context.view;
     view.reset(context.source, blockTokens, tokenStart, nodeLength);
-    tokens = view.tokenize(context.profile.tokenize, ScratchView.supports);
+    tokens = view.tokenize(context.profile.tokenize, true);
     if (tokens.length) {
       tokens = context.profile.resolve(view.text, tokens, blockTokens, true);
     }
