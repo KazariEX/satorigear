@@ -24,7 +24,12 @@ const htmlTag = /^<\/?([a-z][a-z0-9-]*)(?=[ \t\n\r/>]|$)/i;
 const htmlTagDelimiter = /[ \t>]/;
 const completeHtmlTag = new RegExp(`^(?:<${htmlTagName}(?:${htmlAttribute})*\\s*/?>|</${htmlTagName}\\s*>)[ \\t]*$`, "i");
 const htmlComment = /<!--(?:-?>|.*?-->)/sy;
-const autolink = /<(?:[A-Z][A-Z0-9+.\-]{1,31}:[^ \t\n\r<>]+|[\w!#$%&'*+\-/=?^`{|}~.]+@[A-Z0-9](?:[A-Z0-9]|-(?=[A-Z0-9]))*(?:\.[A-Z0-9](?:[A-Z0-9]|-(?=[A-Z0-9]))*)+)>/iy;
+// eslint-disable-next-line no-control-regex -- URI autolinks exclude ASCII controls.
+const uriAutolink = /[A-Z][A-Z0-9+.\-]{1,31}:[^\x00-\x20\x7f<>]*/;
+const emailLocal = /[\w!#$%&'*+\-/=?^`{|}~.]+/;
+// At a dot or the closing angle, the boundary requires a final alphanumeric.
+const domainLabel = /[A-Z0-9][A-Z0-9-]{0,62}\b/;
+const autolink = new RegExp(`<(?:${uriAutolink.source}|${emailLocal.source}@${domainLabel.source}(?:\\.${domainLabel.source})*)>`, "iy");
 const inlineHtml = /<[A-Za-z][A-Za-z0-9-]*(?:[ \t\n\r]+[A-Za-z_:][\w.:-]*(?:[ \t\n\r]*=[ \t\n\r]*(?:[^ \t\n\r"'=<>`]+|'[^']*'|"[^"]*"))?)*[ \t\n\r]*\/?>|<\/[A-Za-z][A-Za-z0-9-]*[ \t\n\r]*>|<\?[\s\S]*?\?>|<![A-Za-z][\s\S]*?>|<!\[CDATA\[[\s\S]*?\]\]>/y;
 
 function htmlTerminator(body: string, allowCompleteTag: boolean): HtmlTerminator | undefined {
@@ -113,19 +118,19 @@ export const feature: SyntaxFeature = {
       {
         marker: Character.LessThanSign,
         scan(source, start, tokens) {
-          let end: number;
-          let kind: InlineKind;
           if (source.startsWith("<!--", start)) {
-            end = findPatternEnd(source, start, htmlComment);
-            kind = InlineKind.InlineHtml;
-          }
-          else {
-            end = findPatternEnd(source, start, autolink);
-            kind = InlineKind.Autolink;
+            const end = findPatternEnd(source, start, htmlComment);
             if (end < 0) {
-              end = findPatternEnd(source, start, inlineHtml);
-              kind = InlineKind.InlineHtml;
+              return start + 1;
             }
+            appendInlineToken(tokens, InlineKind.InlineHtml, start, end);
+            return end;
+          }
+          let end = findPatternEnd(source, start, autolink);
+          let kind = InlineKind.Autolink;
+          if (end < 0) {
+            end = findPatternEnd(source, start, inlineHtml);
+            kind = InlineKind.InlineHtml;
           }
           if (end < 0) {
             return start + 1;

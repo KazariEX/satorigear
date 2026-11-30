@@ -365,4 +365,24 @@ describe("markdown mdast conversion", () => {
       expect(parser.parse(source).children[0]).toMatchObject({ children });
     }
   });
+
+  it("recognizes URI and email autolinks at their grammar boundaries", () => {
+    const cases: readonly [string, string | null][] = [
+      ["http:", "http:"],
+      ["http:a\x7f", null],
+      ["x@y", "mailto:x@y"],
+      ["x@a--b", "mailto:x@a--b"],
+      ["x@a-", null],
+      ["x@" + "a".repeat(63), "mailto:x@" + "a".repeat(63)],
+      ["x@" + "a".repeat(64), null],
+    ];
+    for (const [target, url] of cases) {
+      const source = `See <${target}>`;
+      expect(parser.parse(source).children[0]).toMatchObject({
+        children: url
+          ? [{ type: "text", value: "See " }, { type: "link", url, children: [{ type: "text", value: target }] }]
+          : [{ type: "text", value: source }],
+      });
+    }
+  });
 });
