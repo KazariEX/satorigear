@@ -272,6 +272,20 @@ describe("markdown mdast conversion", () => {
     expect(parser.parse(`[${long}]: /url`).children[0].type).toBe("paragraph");
   });
 
+  it("retains nonbreaking spaces at reference label boundaries", () => {
+    const source = "[tag] and [tag\u00a0]\n\n[tag\u00a0]: /url";
+    expect(parser.parse(source).children).toMatchObject([
+      {
+        type: "paragraph",
+        children: [
+          { type: "text", value: "[tag] and " },
+          { type: "linkReference", identifier: "tag\u00a0", label: "tag\u00a0", referenceType: "shortcut" },
+        ],
+      },
+      { type: "definition", identifier: "tag\u00a0", url: "/url" },
+    ]);
+  });
+
   it("includes a quoted child's final line ending in the quote position", () => {
     for (const source of ["><!--\r\n", "> ```\n"]) {
       const end = { line: 2, column: 1, offset: source.length };

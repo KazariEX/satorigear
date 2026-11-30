@@ -81,6 +81,7 @@ export function hasInlinePadding(value: string): boolean {
 
 const identifierNeedsCleanup = /[^\x20-\x7E]|^ | $| {2}/;
 const identifierWhitespace = /[ \t\r\n]+/g;
+const identifierPadding = /^ | $/g;
 
 /**
  * Fast replacement of [`micromark-util-normalize-identifier`](
@@ -88,8 +89,10 @@ const identifierWhitespace = /[ \t\r\n]+/g;
  * ).
  */
 export function normalizeIdentifier(identifier: string): string {
-  // Printable ASCII with single interior spaces needs only lowercase folding.
-  return identifierNeedsCleanup.test(identifier)
-    ? identifier.trim().replace(identifierWhitespace, " ").toLowerCase().toUpperCase().toLowerCase()
-    : identifier.toLowerCase();
+  return (
+    // Printable ASCII with single interior spaces needs only lowercase folding.
+    identifierNeedsCleanup.test(identifier)
+      ? identifier.replace(identifierWhitespace, " ").replace(identifierPadding, "").toLowerCase().toUpperCase()
+      : identifier
+  ).toLowerCase();
 }
