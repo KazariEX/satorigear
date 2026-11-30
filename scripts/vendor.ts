@@ -6,9 +6,9 @@ const body = await fetch("https://html.spec.whatwg.org/entities.json");
 const json = await body.json();
 
 const entities = Object.fromEntries(
-  Object.entries<{ characters: string }>(json).map(([key, { characters }]) => {
-    return [key.slice(1, -1), characters];
-  }),
+  Object.entries<{ characters: string }>(json)
+    .filter(([key]) => key.endsWith(";"))
+    .map(([key, { characters }]) => [key.slice(1, -1), characters]),
 );
 
 const path = join(import.meta.dirname, "../packages/satorigear/src/inline/entities.ts");
