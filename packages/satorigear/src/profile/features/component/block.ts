@@ -53,36 +53,33 @@ function closingBracket(source: string, start: number, limit: number): number | 
   }
 }
 
-function lineValue(source: string, lines: BlockLines, index: number): string | undefined {
-  const offset = lineIndentOffset(source, lines, index);
-  return offset < 0 ? void 0 : source.slice(offset, lines.end(index));
-}
-
-function yamlClosingMarker(value: string | undefined): string | undefined {
-  switch (value) {
-    case "---":
-      return "---";
-    case "```yaml [props]":
-    case "```yml [props]":
-      return "```";
-    case "~~~yaml [props]":
-    case "~~~yml [props]":
-      return "~~~";
-  }
-}
-
 function yamlPropsEnd(
   source: string,
   lines: BlockLines,
   start: number,
   end: number,
 ): number | undefined {
-  const marker = yamlClosingMarker(lineValue(source, lines, start));
+  const offset = lineIndentOffset(source, lines, start);
+  if (offset < 0) {
+    return;
+  }
+  const opening = source.slice(offset, lines.end(start));
+  const marker = opening === "---"
+    ? "---"
+    : opening === "```yaml [props]" || opening === "```yml [props]"
+      ? "```"
+      : opening === `~~~yaml [props]` || opening === `~~~yml [props]`
+        ? `~~~`
+        : void 0;
   if (!marker) {
     return;
   }
   for (let index = start + 1; index < end; index++) {
-    if (lineValue(source, lines, index) === marker) {
+    const lineEnd = lines.end(index);
+    if (
+      source.endsWith(marker, lineEnd) &&
+      lineIndentOffset(source, lines, index) === lineEnd - marker.length
+    ) {
       return index + 1;
     }
   }
