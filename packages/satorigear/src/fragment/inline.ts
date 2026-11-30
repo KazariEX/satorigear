@@ -208,9 +208,9 @@ function buildLiteral(context: InlineBuildContext, start: number, end: number): 
 
 function buildFragment(context: InlineBuildContext, cursor: number, closer: InlineKind): InlineFragment {
   const trimEnd = closer === InlineKind.None;
-  const children: PhrasingContent[] = [];
   const tokens = context.tokens;
   const end = inlineTokenCount(tokens);
+  let children: PhrasingContent[] | undefined;
   let output: InlineOutput | undefined;
   while (context.tokenIndex < end) {
     const index = context.tokenIndex;
@@ -226,7 +226,7 @@ function buildFragment(context: InlineBuildContext, cursor: number, closer: Inli
       }
       else {
         output = {
-          children,
+          children: children ??= [],
           end: cursor,
           pendingText: void 0,
           literalStart: 0,
@@ -238,7 +238,10 @@ function buildFragment(context: InlineBuildContext, cursor: number, closer: Inli
     }
     const startOffset = inlineTokenStart(tokens, index);
     if (cursor < startOffset) {
-      children.push(buildLiteral(context, cursor, startOffset));
+      const node = buildLiteral(context, cursor, startOffset);
+      children?.push(node) ?? (
+        children = [node]
+      );
     }
     const sourceStart = context.view.mapOffset(startOffset);
     const start = context.locator.locationAt(sourceStart);
@@ -269,7 +272,9 @@ function buildFragment(context: InlineBuildContext, cursor: number, closer: Inli
     const node = nested
       ? (build as InlinePairBuilder)(index, close, position, nested, context)
       : (build as InlineLeafBuilder)(index, position, context);
-    children.push(node);
+    children?.push(node) ?? (
+      children = [node]
+    );
     cursor = endOffset;
   }
   let tail = context.tokenIndex < end ? inlineTokenStart(tokens, context.tokenIndex) : context.view.text.length;
@@ -277,9 +282,14 @@ function buildFragment(context: InlineBuildContext, cursor: number, closer: Inli
     tail = trimLineWhitespaceEnd(context.view.text, cursor, tail);
   }
   if (cursor < tail) {
-    children.push(buildLiteral(context, cursor, tail));
+    const node = buildLiteral(context, cursor, tail);
+    children?.push(node) ?? (
+      children = [node]
+    );
   }
-  return output ?? { children };
+  return output ?? {
+    children: children ??= [],
+  };
 }
 
 export function buildInlineFragment(
