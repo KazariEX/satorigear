@@ -13,9 +13,12 @@ import type { BlockScanContext } from "../../../block/scanner.ts";
 import type { BlockTokenStream } from "../../../block/tokens.ts";
 import type { Attributes } from "../attributes/types.ts";
 
-interface BlockOpening {
-  attributesEnd?: number;
-  attributesStart?: number;
+interface OpeningAttributes {
+  attributesStart: number;
+  attributesEnd: number;
+}
+
+interface BlockOpening extends OpeningAttributes {
   fenceSize: number;
   labelEnd?: number;
   labelStart?: number;
@@ -27,9 +30,7 @@ interface BlockClosing {
   offset: number;
 }
 
-interface SlotOpening {
-  attributesEnd?: number;
-  attributesStart?: number;
+interface SlotOpening extends OpeningAttributes {
   nameEnd: number;
   offset: number;
 }
@@ -85,6 +86,16 @@ function yamlPropsEnd(
   }
 }
 
+function openingAttributesEnd(source: string, start: number, lineEnd: number): number | undefined {
+  if (start === lineEnd) {
+    return start;
+  }
+  const end = attributesEnd(source, start, lineEnd);
+  if (end !== void 0 && trimLineWhitespaceStart(source, end, lineEnd) === lineEnd) {
+    return end;
+  }
+}
+
 function slotOpeningAt(
   source: string,
   lines: BlockLines,
@@ -107,23 +118,14 @@ function slotOpeningAt(
   if (nameEnd === void 0 || nameEnd > lineEnd) {
     return;
   }
-  let offset = trimLineWhitespaceStart(source, nameEnd, lineEnd);
-  let attributesStart: number | undefined;
-  let attributesEndValue: number | undefined;
-  if (source.charCodeAt(offset) === Character.LeftCurlyBracket) {
-    attributesStart = offset;
-    attributesEndValue = attributesEnd(source, offset, lineEnd);
-    if (attributesEndValue === void 0) {
-      return;
-    }
-    offset = attributesEndValue;
-  }
-  if (trimLineWhitespaceStart(source, offset, lineEnd) !== lineEnd) {
+  const offset = trimLineWhitespaceStart(source, nameEnd, lineEnd);
+  const end = openingAttributesEnd(source, offset, lineEnd);
+  if (end === void 0) {
     return;
   }
   return {
-    attributesEnd: attributesEndValue,
-    attributesStart,
+    attributesEnd: end,
+    attributesStart: offset,
     nameEnd,
     offset: contentOffset,
   };
@@ -165,22 +167,13 @@ function blockOpeningAt(
     labelEnd = close + 1;
     offset = trimLineWhitespaceStart(source, labelEnd, lineEnd);
   }
-  let attributesStart: number | undefined;
-  let attributesEndValue: number | undefined;
-  if (source.charCodeAt(offset) === Character.LeftCurlyBracket) {
-    attributesStart = offset;
-    attributesEndValue = attributesEnd(source, offset, lineEnd);
-    if (attributesEndValue === void 0) {
-      return;
-    }
-    offset = attributesEndValue;
-  }
-  if (trimLineWhitespaceStart(source, offset, lineEnd) !== lineEnd) {
+  const end = openingAttributesEnd(source, offset, lineEnd);
+  if (end === void 0) {
     return;
   }
   return {
-    attributesEnd: attributesEndValue,
-    attributesStart,
+    attributesEnd: end,
+    attributesStart: offset,
     fenceSize,
     labelEnd,
     labelStart,
@@ -255,6 +248,12 @@ function nextSlot(
   }
 }
 
+function emitOpeningAttributes(tokens: BlockTokenStream, opening: OpeningAttributes): void {
+  if (opening.attributesStart < opening.attributesEnd) {
+    tokens.push(BlockKind.BlockComponentAttributes, opening.attributesStart, opening.attributesEnd);
+  }
+}
+
 function emitComponentBody(
   source: string,
   lines: BlockLines,
@@ -283,9 +282,7 @@ function emitComponentBody(
     const next = following?.index ?? end;
     const opening = slot.opening;
     tokens.push(BlockKind.BlockComponentSlotOpen, opening.offset, opening.nameEnd);
-    if (opening.attributesStart !== void 0 && opening.attributesEnd !== void 0) {
-      tokens.push(BlockKind.BlockComponentAttributes, opening.attributesStart, opening.attributesEnd);
-    }
+    emitOpeningAttributes(tokens, opening);
     context.scanBlockLines(source, lines.view(slot.index + 1, next), tokens);
     const slotEnd = following ? following.opening.offset : closingOffset;
     tokens.push(BlockKind.BlockComponentSlotClose, slotEnd, slotEnd);
@@ -308,9 +305,7 @@ function emitOpening(
       opening.labelEnd - 1,
     );
   }
-  if (opening.attributesStart !== void 0 && opening.attributesEnd !== void 0) {
-    tokens.push(BlockKind.BlockComponentAttributes, opening.attributesStart, opening.attributesEnd);
-  }
+  emitOpeningAttributes(tokens, opening);
 }
 
 const buildBlockLabel: BlockNodeBuilder<Paragraph> = (tokenStart, context) => {
