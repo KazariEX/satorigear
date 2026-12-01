@@ -105,6 +105,10 @@ describe("component", () => {
     });
   });
 
+  it("normalizes acronyms and repeated separators in block names", () => {
+    expect(component("::HTTP2API__UI.Label--\n::\n").name).toBe("http2api-ui-label");
+  });
+
   it("does not treat an invalid backtick fence as fenced code", () => {
     expect(component("::alert\n``` foo`bar\n::\n")).toMatchObject({
       type: "blockComponent",
@@ -260,6 +264,12 @@ End
     });
   });
 
+  it("keeps digits in slot names when splitting before a capital", () => {
+    expect(component("::card\n#XML2Parser\nbody\n::\n")).toMatchObject({
+      children: [{ attributes: { name: "xml2-parser" } }],
+    });
+  });
+
   it("builds inline leaf, container, props-only and nested components", () => {
     const source = "before :Icon :Badge[**New :Dot**]{:items=[\"a\",\"b\"]} :Card{disabled} after\n";
     expect(parser.parse(source).children[0]).toMatchObject({
@@ -315,6 +325,12 @@ End
         },
         { type: "text", value: " here" },
       ],
+    });
+  });
+
+  it("splits an inline acronym before the following word", () => {
+    expect(parser.parse("See :RSSFeed.").children[0]).toMatchObject({
+      children: [{ type: "text" }, { name: "rss-feed" }, { type: "text" }],
     });
   });
 

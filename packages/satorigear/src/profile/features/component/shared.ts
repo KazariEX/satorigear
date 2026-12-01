@@ -1,5 +1,5 @@
 import { Character } from "../../../constants/character.ts";
-import { isAsciiDigit, isAsciiLetter } from "../../utils.ts";
+import { isAsciiDigit, isAsciiLetter, isLowercaseLetter, isUppercaseLetter } from "../../utils.ts";
 
 export function componentNameEnd(source: string, start: number, block: boolean): number | undefined {
   let code = source.charCodeAt(start);
@@ -25,39 +25,41 @@ export function componentNameEnd(source: string, start: number, block: boolean):
   return end;
 }
 
+function isNameSeparator(code: number): boolean {
+  return (
+    code === Character.HyphenMinus ||
+    code === Character.LowLine ||
+    code === Character.Solidus ||
+    code === Character.FullStop
+  );
+}
+
 export function normalizeComponentName(value: string): string {
   let result = "";
-  let partLength = 0;
-  let previousUpper: boolean | undefined;
-  for (let index = 0; index < value.length; index++) {
-    const character = value[index];
-    const code = value.charCodeAt(index);
-    if (
-      code === Character.HyphenMinus ||
-      code === Character.LowLine ||
-      code === Character.Solidus ||
-      code === Character.FullStop
-    ) {
-      partLength = 0;
-      previousUpper = void 0;
+  for (let index = 0; index < value.length;) {
+    if (isNameSeparator(value.charCodeAt(index))) {
+      index++;
       continue;
     }
-    const upper = isAsciiLetter(code) ? code <= Character.LatinCapitalLetterZ : void 0;
-    const next = value.charCodeAt(index + 1);
-    // Start a part after separators, at camel humps, or before the last capital in `HTMLParser`.
-    if (
-      result && (
-        partLength === 0 || upper === true && (
-          previousUpper === false ||
-          next >= Character.LatinSmallLetterA && next <= Character.LatinSmallLetterZ
+    const start = index++;
+    while (index < value.length) {
+      const code = value.charCodeAt(index);
+      // The P starts a new word in both `camelParser` and `HTMLParser`.
+      if (
+        isNameSeparator(code) ||
+        isUppercaseLetter(code) && (
+          isLowercaseLetter(value.charCodeAt(index - 1)) ||
+          isLowercaseLetter(value.charCodeAt(index + 1))
         )
-      )
-    ) {
+      ) {
+        break;
+      }
+      index++;
+    }
+    if (result) {
       result += "-";
     }
-    result += character;
-    partLength++;
-    previousUpper = upper;
+    result += value.slice(start, index);
   }
   return result.toLowerCase();
 }
