@@ -11,7 +11,7 @@ export interface InlineScanRule {
 
 export type InlineTokenizer = (
   source: string,
-  withBoundaryBreak: boolean,
+  hasPaddedLineFeed: boolean,
   // One physical base or pairs of physical delta and exclusive logical end.
   mapping?: number | readonly number[],
 ) => InlineTokenStream;
@@ -158,11 +158,11 @@ function createInlineTokenizer(
   scanners: InlineScanRule["scan"][],
   masks: Uint8Array | undefined,
 ): InlineTokenizer {
-  return (source, withBoundaryBreak, mapping) => {
+  return (source, hasPaddedLineFeed, mapping) => {
     if (masks && mapping !== void 0) {
       return tokenizeLatin1(scanners, masks, source, mapping);
     }
-    const boundary = withBoundaryBreak ? boundarySlow : boundaryFast;
+    const boundary = hasPaddedLineFeed ? boundarySlow : boundaryFast;
     let tokens: number[] | undefined;
     for (let cursor = 0; cursor < source.length;) {
       const offset = findPatternEnd(source, cursor, boundary) - 1;
@@ -229,7 +229,7 @@ function generateInlineTokenizer(
       scanBitmap,
       `o=Math.max(o,e)}return t}`,
     ].join(""),
-    `return(s,wb,mp)=>{let t=ea,o=0;`,
+    `return(s,hp,mp)=>{let t=ea,o=0;`,
     masks && [
       `if(mp!==void 0){`,
       `if(typeof mp!=="number")return sg(s,mp);`,
@@ -237,7 +237,7 @@ function generateInlineTokenizer(
       scanBitmap,
       `return t}`,
     ].join(""),
-    `const b0=wb?b2:b1;while(o<s.length){`,
+    `const b0=hp?b2:b1;while(o<s.length){`,
     `b0.lastIndex=o;if(!b0.test(s))break;`,
     `const mo=b0.lastIndex-1;`,
     dispatch,

@@ -1,8 +1,5 @@
-import { ScratchView } from "./block/scratch.ts";
-import { BlockKind, boundaryBreak } from "./constants/block.ts";
+import { BlockKind } from "./constants/block.ts";
 import type { BlockTokenStream } from "./block/tokens.ts";
-import type { InlineTokenizer } from "./inline/tokenizer.ts";
-import type { InlineTokenStream } from "./inline/tokens.ts";
 
 export interface SourceLocation {
   line: number;
@@ -51,12 +48,10 @@ function containingSegment(mappings: number[], offset: number): number {
 }
 
 export class SourceView {
-  #mappings: number | number[] = 0;
-  #withBoundaryBreak = false;
+  mappings: number | number[] = 0;
   text = "";
 
   reset(source: string, tokens: BlockTokenStream, tokenStart: number, nodeLength: number): void {
-    this.#withBoundaryBreak = tokens.value(tokenStart) === boundaryBreak;
     const first = tokenStart + 1;
     let count = nodeLength - 1;
     // An inline frame can end with an empty chunk recorded as None.
@@ -65,7 +60,7 @@ export class SourceView {
     }
     if (count === 1) {
       const start = tokens.start(first);
-      this.#mappings = start;
+      this.mappings = start;
       this.text = source.slice(start, tokens.end(first));
       return;
     }
@@ -78,23 +73,13 @@ export class SourceView {
       mappings[index * 2] = start - viewEnd;
       mappings[index * 2 + 1] = viewEnd += end - start;
     }
-    this.#mappings = mappings;
+    this.mappings = mappings;
     this.text = parts.join("");
-  }
-
-  tokenize(tokenize: InlineTokenizer, scratch = false): InlineTokenStream {
-    return tokenize(
-      this.text,
-      this.#withBoundaryBreak,
-      this.#withBoundaryBreak || !(scratch && ScratchView.supports)
-        ? void 0
-        : this.#mappings,
-    );
   }
 
   /** Maps an offset at an internal gap to the following source mapping. */
   mapOffset(offset: number): number {
-    const mappings = this.#mappings;
+    const mappings = this.mappings;
     if (typeof mappings === "number") {
       return mappings + offset;
     }
@@ -104,7 +89,7 @@ export class SourceView {
 
   /** Maps an exclusive end at an internal gap to the preceding source mapping. */
   mapEnd(offset: number): number {
-    const mappings = this.#mappings;
+    const mappings = this.mappings;
     if (typeof mappings === "number") {
       return mappings + offset;
     }
@@ -113,9 +98,9 @@ export class SourceView {
   }
 
   shift(delta: number): void {
-    const mappings = this.#mappings;
+    const mappings = this.mappings;
     if (typeof mappings === "number") {
-      this.#mappings = mappings + delta;
+      this.mappings = mappings + delta;
       return;
     }
     for (let index = 0; index < mappings.length; index += 2) {

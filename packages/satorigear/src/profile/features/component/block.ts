@@ -316,7 +316,7 @@ function emitOpening(
 const buildBlockLabel: BlockNodeBuilder<Paragraph> = (tokenStart, context) => {
   const tokens = context.structure.tokens;
   const start = context.locator.locationAt(tokens.start(tokenStart));
-  const children = buildInlineFragment(tokenStart, false, context).children;
+  const children = buildInlineFragment(tokenStart, context).children;
   return {
     type: "paragraph",
     children,

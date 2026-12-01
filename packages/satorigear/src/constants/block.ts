@@ -54,4 +54,4 @@ export const enum BlockKind {
   TableAlignCenter,
 }
 
-export const boundaryBreak = Symbol();
+export const paddedLineFeed = Symbol();

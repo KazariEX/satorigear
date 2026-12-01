@@ -1,6 +1,6 @@
 import type { PhrasingContent, Text } from "mdast";
 import { trimLineWhitespaceEnd } from "../block/lines.ts";
-import { BlockKind } from "../constants/block.ts";
+import { BlockKind, paddedLineFeed } from "../constants/block.ts";
 import { InlineKind, InlineRole } from "../constants/inline.ts";
 import {
   inlineTokenCount,
@@ -291,38 +291,81 @@ function buildFragment(context: InlineBuildContext, cursor: number, closer: Inli
   };
 }
 
-export function buildInlineFragment(
-  tokenStart: number,
-  tableCell: boolean,
+function buildLiteralChunk(
   context: BlockBuildContext,
+  chunkStart: number,
+  chunkEnd: number,
+  text: string,
 ): InlineFragment {
+  const trimmedEnd = trimLineWhitespaceEnd(context.source, chunkStart, chunkEnd);
+  return {
+    children: trimmedEnd <= chunkStart
+      ? []
+      : [{
+        type: "text",
+        value: trimmedEnd === chunkEnd ? text : context.source.slice(chunkStart, trimmedEnd),
+        position: context.locator.positionAt(chunkStart, trimmedEnd),
+      }],
+  };
+}
+
+export function buildInlineFragment(tokenStart: number, context: BlockBuildContext): InlineFragment {
   let tokens: InlineTokenStream;
   let view: SourceView;
 
   if (context.cursor) {
     const region = context.cursor.take(tokenStart);
     if (!region) {
-      return { children: [] };
+      return {
+        children: [],
+      };
     }
     tokens = region.tokens;
     view = region.view;
+    if (tokens.length === 0 && typeof view.mappings === "number") {
+      return buildLiteralChunk(context, view.mappings, view.mappings + view.text.length, view.text);
+    }
   }
   else {
     const blockTokens = context.structure.tokens;
     const nodeLength = blockTokens.nodeLength(tokenStart);
     if (nodeLength <= 1 || blockTokens.kind(tokenStart + 1) !== BlockKind.InlineChunk) {
-      return { children: [] };
+      return {
+        children: [],
+      };
     }
 
-    view = context.view;
-    view.reset(context.source, blockTokens, tokenStart, nodeLength);
-    tokens = view.tokenize(context.profile.tokenize, true);
+    const hasPaddedLineFeed = blockTokens.value(tokenStart) === paddedLineFeed;
+    if (nodeLength === 2) {
+      const chunkStart = blockTokens.start(tokenStart + 1);
+      const chunkEnd = blockTokens.end(tokenStart + 1);
+      const text = context.source.slice(chunkStart, chunkEnd);
+      tokens = context.profile.tokenize(
+        text,
+        hasPaddedLineFeed,
+        hasPaddedLineFeed ? void 0 : chunkStart,
+      );
+      if (tokens.length === 0) {
+        return buildLiteralChunk(context, chunkStart, chunkEnd, text);
+      }
+      view = context.view;
+      view.mappings = chunkStart;
+      view.text = text;
+    }
+    else {
+      view = context.view;
+      view.reset(context.source, blockTokens, tokenStart, nodeLength);
+      tokens = context.profile.tokenize(
+        view.text,
+        hasPaddedLineFeed,
+        hasPaddedLineFeed ? void 0 : view.mappings,
+      );
+    }
     if (tokens.length) {
       tokens = context.profile.resolve(view.text, tokens, blockTokens, true);
     }
   }
 
-  context.tableCell = tableCell;
   context.tokens = tokens;
   context.view = view;
 

@@ -46,7 +46,7 @@ function createBuildHeading(openKind: number): BlockNodeBuilder {
     const tokens = context.structure.tokens;
     const kind = tokens.kind(tokenStart);
     const start = context.locator.locationAt(tokens.start(tokenStart));
-    const inline = buildInlineFragment(tokenStart, false, context);
+    const inline = buildInlineFragment(tokenStart, context);
     const result: Heading = {
       type: "heading",
       depth: kind - openKind + 1 as Heading["depth"],

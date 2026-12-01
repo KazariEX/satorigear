@@ -1,8 +1,8 @@
-import { BlockKind } from "../constants/block.ts";
+import { BlockKind, paddedLineFeed } from "../constants/block.ts";
 import { emptyArray, emptySet, shiftTail } from "../primitives.ts";
 import { SourceView } from "../source-view.ts";
 import type { BlockScanChange, BlockStructure } from "../block/scanner.ts";
-import type { DefinitionLookup } from "../block/tokens.ts";
+import type { BlockTokenStream, DefinitionLookup } from "../block/tokens.ts";
 import type { InlineProfile } from "./profile.ts";
 import type { InlineTokenStream } from "./tokens.ts";
 
@@ -33,12 +33,12 @@ function isDefinitionShared(left: ReadonlySet<string>, right: ReadonlySet<string
 
 class InlineRegionResolver implements DefinitionLookup {
   #profile: InlineProfile;
-  #definitions: DefinitionLookup;
+  #blockTokens: BlockTokenStream;
   #dependencies?: Set<string> | typeof definitionAny;
 
-  constructor(profile: InlineProfile, definitions: DefinitionLookup) {
+  constructor(profile: InlineProfile, blockTokens: BlockTokenStream) {
     this.#profile = profile;
-    this.#definitions = definitions;
+    this.#blockTokens = blockTokens;
   }
 
   hasDefinition(key: string): boolean {
@@ -46,11 +46,11 @@ class InlineRegionResolver implements DefinitionLookup {
       this.#dependencies ??= new Set();
       this.#dependencies.add(key);
     }
-    return this.#definitions.hasDefinition(key);
+    return this.#blockTokens.hasDefinition(key);
   }
 
   hasDefinitions(): boolean {
-    const hasAny = this.#definitions.hasDefinitions();
+    const hasAny = this.#blockTokens.hasDefinitions();
     if (!hasAny) {
       // Without keys to consult, any later definition can change a bracket candidate.
       this.#dependencies = definitionAny;
@@ -59,10 +59,10 @@ class InlineRegionResolver implements DefinitionLookup {
   }
 
   update(
-    previous: InlineRegion | undefined,
-    tokenStart: number,
     view: SourceView,
     changes: ReadonlySet<string>,
+    tokenStart: number,
+    previous: InlineRegion | undefined,
     initial?: boolean,
   ): InlineRegion {
     if (previous && previous.view.text === view.text) {
@@ -71,7 +71,12 @@ class InlineRegionResolver implements DefinitionLookup {
       this.updateDefinitions(previous, changes);
       return previous;
     }
-    const rawTokens = view.tokenize(this.#profile.tokenize, initial);
+    const hasPaddedLineFeed = this.#blockTokens.value(tokenStart) === paddedLineFeed;
+    const rawTokens = this.#profile.tokenize(
+      view.text,
+      hasPaddedLineFeed,
+      hasPaddedLineFeed || !initial ? void 0 : view.mappings,
+    );
     const tokens = this.#resolve(view, rawTokens);
     return {
       tokenStart,
@@ -182,7 +187,7 @@ export class InlineRegionState {
         }
         const view = new SourceView();
         view.reset(source, tokens, token, nodeLength);
-        const region = this.#resolver.update(candidate, token, view, definitionMembershipChanges, change === void 0);
+        const region = this.#resolver.update(view, definitionMembershipChanges, token, candidate, change === void 0);
         regions?.push(region) ?? (
           regions = [region]
         );

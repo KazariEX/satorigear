@@ -1,6 +1,6 @@
 import type { Paragraph } from "mdast";
 import { trimLineWhitespaceStart } from "../../block/lines.ts";
-import { BlockKind, boundaryBreak } from "../../constants/block.ts";
+import { BlockKind, paddedLineFeed } from "../../constants/block.ts";
 import { Character } from "../../constants/character.ts";
 import { buildInlineFragment } from "../../fragment/inline.ts";
 import { setextMarkerAt } from "./heading.ts";
@@ -17,7 +17,7 @@ export const feature: SyntaxFeature = {
         // Keep one chunk across contiguous lines; split only where source has a gap.
         let chunkOffset = contentOffset;
         let chunkEnd = lines.end(start);
-        let withBoundaryBreak = false;
+        let hasPaddedLineFeed = false;
         let index = start + 1;
         while (index < lines.length) {
           const lineStart = lines.start(index);
@@ -47,14 +47,14 @@ export const feature: SyntaxFeature = {
             }
           }
           const previousEnd = lines.next(index - 1);
-          if (!withBoundaryBreak) {
+          if (!hasPaddedLineFeed) {
             let padded = chunkStart < spaceEnd;
             if (!padded) {
               const previous = source.charCodeAt(chunkEnd - 1);
               padded = previous === Character.Space || previous === Character.CharacterTabulation;
             }
             if (padded && source.charCodeAt(chunkEnd) === Character.LineFeed) {
-              withBoundaryBreak = true;
+              hasPaddedLineFeed = true;
             }
           }
           if (chunkStart !== previousEnd) {
@@ -65,8 +65,8 @@ export const feature: SyntaxFeature = {
           index++;
         }
         tokens.closeInlineFrame(openToken, kind, contentOffset, underlineEnd ?? chunkEnd, chunkOffset, chunkEnd);
-        if (withBoundaryBreak) {
-          tokens.setValue(openToken, boundaryBreak);
+        if (hasPaddedLineFeed) {
+          tokens.setValue(openToken, paddedLineFeed);
         }
         return index;
       },
@@ -77,7 +77,7 @@ export const feature: SyntaxFeature = {
         build(tokenStart, context) {
           const tokens = context.structure.tokens;
           const start = context.locator.locationAt(tokens.start(tokenStart));
-          const inline = buildInlineFragment(tokenStart, false, context);
+          const inline = buildInlineFragment(tokenStart, context);
           const result: Paragraph = {
             type: "paragraph",
             children: inline.children,

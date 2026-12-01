@@ -167,13 +167,14 @@ function buildTableRow(tokenStart: number, context: BlockBuildContext): TableRow
   const columnShift = start.column - offset;
   // Each cell frame has one inline chunk, including empty cells.
   const children = new Array<TableCell>((close - tokenStart - 1) >>> 1);
+  context.tableCell = true;
   for (let index = 0; index < children.length; index++) {
     const cell = tokenStart + 1 + index * 2;
     const from = tokens.start(cell);
     const to = tokens.start(cell + 2);
     children[index] = {
       type: "tableCell",
-      children: buildInlineFragment(cell, true, context).children,
+      children: buildInlineFragment(cell, context).children,
       position: {
         start: {
           line: start.line,
@@ -188,6 +189,7 @@ function buildTableRow(tokenStart: number, context: BlockBuildContext): TableRow
       },
     };
   }
+  context.tableCell = false;
   const end = tokens.start(close);
   return {
     type: "tableRow",
