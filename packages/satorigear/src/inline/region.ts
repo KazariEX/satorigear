@@ -8,15 +8,14 @@ import type { InlineTokenStream } from "./tokens.ts";
 
 const definitionAny = Symbol();
 
-export type ResolvedInlineRegion = Readonly<
-  Pick<InlineRegion, "tokenStart" | "tokens" | "view">
+export type ResolvedInlineRegion = SourceView & Readonly<
+  Pick<InlineRegion, "tokenStart" | "tokens">
 >;
 
-interface InlineRegion {
-  tokenStart: number;
-  view: SourceView;
-  tokens: InlineTokenStream;
-  rawTokens: InlineTokenStream;
+class InlineRegion extends SourceView {
+  tokenStart = 0;
+  tokens: InlineTokenStream = emptyArray;
+  rawTokens: InlineTokenStream = emptyArray;
   dependencies: ReadonlySet<string> | typeof definitionAny | undefined;
 }
 
@@ -58,33 +57,14 @@ class InlineRegionResolver implements DefinitionLookup {
     return hasAny;
   }
 
-  update(
-    view: SourceView,
-    changes: ReadonlySet<string>,
-    tokenStart: number,
-    previous: InlineRegion | undefined,
-    initial?: boolean,
-  ): InlineRegion {
-    if (previous && previous.view.text === view.text) {
-      previous.tokenStart = tokenStart;
-      previous.view = view;
-      this.updateDefinitions(previous, changes);
-      return previous;
-    }
-    const hasPaddedLineFeed = this.#blockTokens.value(tokenStart) === paddedLineFeed;
-    const rawTokens = this.#profile.tokenize(
-      view.text,
+  updateTokens(region: InlineRegion, initial: boolean): void {
+    const hasPaddedLineFeed = this.#blockTokens.value(region.tokenStart) === paddedLineFeed;
+    region.rawTokens = this.#profile.tokenize(
+      region.text,
       hasPaddedLineFeed,
-      hasPaddedLineFeed || !initial ? void 0 : view.mappings,
+      hasPaddedLineFeed || !initial ? void 0 : region.mappings,
     );
-    const tokens = this.#resolve(view, rawTokens);
-    return {
-      tokenStart,
-      view,
-      tokens,
-      rawTokens,
-      dependencies: this.#dependencies,
-    };
+    this.#resolve(region);
   }
 
   updateDefinitions(region: InlineRegion, changes: ReadonlySet<string>): boolean {
@@ -95,14 +75,16 @@ class InlineRegionResolver implements DefinitionLookup {
     if (dependencies !== definitionAny && !isDefinitionShared(dependencies, changes)) {
       return false;
     }
-    region.tokens = this.#resolve(region.view, region.rawTokens);
-    region.dependencies = this.#dependencies;
+    this.#resolve(region);
     return true;
   }
 
-  #resolve(view: SourceView, rawTokens: InlineTokenStream): InlineTokenStream {
+  #resolve(region: InlineRegion): void {
     this.#dependencies = void 0;
-    return this.#profile.resolve(view.text, rawTokens, this);
+    region.tokens = region.rawTokens.length
+      ? this.#profile.resolve(region.text, region.rawTokens, this)
+      : region.rawTokens;
+    region.dependencies = this.#dependencies;
   }
 }
 
@@ -185,9 +167,16 @@ export class InlineRegionState {
             candidate = displacedRegions[displacedIndex++];
           }
         }
-        const view = new SourceView();
-        view.reset(source, tokens, token, nodeLength);
-        const region = this.#resolver.update(view, definitionMembershipChanges, token, candidate, change === void 0);
+        const region = candidate ?? new InlineRegion();
+        const previousText = candidate?.text;
+        region.reset(source, tokens, token, nodeLength);
+        region.tokenStart = token;
+        if (previousText === region.text) {
+          this.#resolver.updateDefinitions(region, definitionMembershipChanges);
+        }
+        else {
+          this.#resolver.updateTokens(region, change === void 0);
+        }
         regions?.push(region) ?? (
           regions = [region]
         );
@@ -204,7 +193,7 @@ export class InlineRegionState {
       for (let index = newRecordEnd; index < regionsByBlock.length; index++) {
         for (const region of regionsByBlock[index]) {
           region.tokenStart += suffixTokenDelta;
-          region.view.shift(offsetDelta);
+          region.shift(offsetDelta);
         }
       }
     }

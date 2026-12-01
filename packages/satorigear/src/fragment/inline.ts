@@ -321,7 +321,7 @@ export function buildInlineFragment(tokenStart: number, context: BlockBuildConte
       };
     }
     tokens = region.tokens;
-    view = region.view;
+    view = region;
     if (tokens.length === 0 && typeof view.mappings === "number") {
       return buildLiteralChunk(context, view.mappings, view.mappings + view.text.length, view.text);
     }
