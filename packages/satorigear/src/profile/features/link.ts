@@ -175,10 +175,10 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
         }
         : {
           type: "linkReference",
-          children,
           identifier,
           label,
           referenceType,
+          children,
           position,
         };
     }
@@ -221,9 +221,9 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
         }
         : {
           type: "link",
-          children,
           url,
           title,
+          children,
           position,
         };
     };

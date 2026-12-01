@@ -394,11 +394,11 @@ export const blockBuilds: BlockFeature["builds"] = [
           context.source.slice(context.source.lastIndexOf(":", nameEnd) + 1, nameEnd).trim(),
         ),
         attributes: parsed ?? {},
+        children,
         position: {
           start,
           end: context.locator.locationAt(tokens.end(close)),
         },
-        children,
       };
     },
   },
@@ -418,16 +418,16 @@ export const blockBuilds: BlockFeature["builds"] = [
       return {
         type: "blockComponent",
         name: "template",
-        children,
-        position: {
-          start,
-          end: context.locator.locationAt(tokens.end(close)),
-        },
         attributes: {
           ...parsed,
           name: normalizeComponentName(
             context.source.slice(tokens.start(tokenStart) + 1, tokens.end(tokenStart)).trim(),
           ),
+        },
+        children,
+        position: {
+          start,
+          end: context.locator.locationAt(tokens.end(close)),
         },
       };
     },
