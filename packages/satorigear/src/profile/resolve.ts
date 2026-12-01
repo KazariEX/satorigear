@@ -1,6 +1,6 @@
 import { Character } from "../constants/character.ts";
 import { InlineKind, InlineRole } from "../constants/inline.ts";
-import { type DelimiterConfig, DelimiterStack, emitResolvedTokens, resolveDelimiterConfigs } from "../inline/delimiter.ts";
+import { type DelimiterConfig, DelimiterStack, emitResolvedTokens, type ResolvedDelimiterConfig, resolveDelimiterConfigs } from "../inline/delimiter.ts";
 import {
   inlineTokenCount,
   inlineTokenEnd,
@@ -16,6 +16,7 @@ import { referenceIdentifier } from "./utils.ts";
 import type { DefinitionLookup } from "../block/tokens.ts";
 
 export interface InlineResolverOptions {
+  cjk: boolean;
   component: boolean;
   footnote: boolean;
 }
@@ -122,7 +123,7 @@ function resolvePairs(
   tokens: number[],
   definitions: DefinitionLookup,
   options: InlineResolverOptions,
-  delimiters: ReturnType<typeof resolveDelimiterConfigs>,
+  delimiters: readonly ResolvedDelimiterConfig[],
   start: number,
 ): InlineTokenStream {
   // This suffix is owned by resolution. The lexer stream retained for edits stays reusable.
@@ -257,8 +258,11 @@ function resolvePairs(
   return scopes?.finish(tokens) ?? emitResolvedTokens(tokens);
 }
 
-export function createInlineResolver(options: InlineResolverOptions, delimiters: DelimiterConfig[]): InlineResolver {
-  const delimiterByKind = resolveDelimiterConfigs(delimiters);
+export function createInlineResolver(
+  options: InlineResolverOptions,
+  delimiterConfigs: DelimiterConfig[],
+): InlineResolver {
+  const delimiters = resolveDelimiterConfigs(delimiterConfigs, options.cjk);
   return (source, tokens, definitions, consume) => {
     let start = 0;
     let resolved = consume ? tokens as number[] : void 0;
@@ -317,6 +321,6 @@ export function createInlineResolver(options: InlineResolverOptions, delimiters:
         default: return emitResolvedTokens(settled);
       }
     }
-    return resolvePairs(source, resolved ?? tokens.slice(), definitions, options, delimiterByKind, start);
+    return resolvePairs(source, resolved ?? tokens.slice(), definitions, options, delimiters, start);
   };
 }

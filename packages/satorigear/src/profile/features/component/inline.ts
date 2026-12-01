@@ -1,12 +1,12 @@
 import { Character } from "../../../constants/character.ts";
 import { InlineKind } from "../../../constants/inline.ts";
+import { hasInlineColonBoundary } from "../../../inline/boundary.ts";
 import {
   appendInlineToken,
   inlineTokenEnd,
   inlineTokenKind,
   inlineTokenStart,
 } from "../../../inline/tokens.ts";
-import { hasInlineColonBoundary } from "../../utils.ts";
 import { componentNameEnd, normalizeComponentName } from "./shared.ts";
 import type { InlinePairBuilder } from "../../../fragment/inline.ts";
 import type { InlineBuildRule } from "../../../inline/profile.ts";

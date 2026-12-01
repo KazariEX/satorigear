@@ -9,7 +9,7 @@ import { feature as featureComponent } from "./features/component/index.ts";
 import { feature as featureEmoji } from "./features/emoji/index.ts";
 import { feature as featureFootnote } from "./features/footnote/index.ts";
 import { feature as featureFormatting, type StrikethroughOptions } from "./features/formatting.ts";
-import { feature as frontmatterFeature, type FrontmatterOptions } from "./features/frontmatter.ts";
+import { feature as featureFrontmatter, type FrontmatterOptions } from "./features/frontmatter.ts";
 import { feature as featureHeading } from "./features/heading.ts";
 import { feature as featureHtml } from "./features/html.ts";
 import { feature as featureLink } from "./features/link.ts";
@@ -25,6 +25,7 @@ import type { SyntaxProfile } from "./types.ts";
 export interface FeatureOptions {
   attributes?: boolean;
   binding?: boolean;
+  cjk?: boolean;
   component?: boolean;
   emoji?: boolean;
   footnote?: boolean;
@@ -52,7 +53,7 @@ export function createProfile(options: FeatureOptions = {}): SyntaxProfile {
 
   if (options.frontmatter) {
     features.unshift(
-      frontmatterFeature(
+      featureFrontmatter(
         typeof options.frontmatter === "object"
           ? options.frontmatter.marker
           : "-",
@@ -105,6 +106,7 @@ export function createProfile(options: FeatureOptions = {}): SyntaxProfile {
   return {
     block: createBlockProfile(blockFeatures),
     inline: createInlineProfile(inlineFeatures, {
+      cjk: options.cjk === true,
       component: options.component === true,
       footnote: options.footnote === true,
     }),

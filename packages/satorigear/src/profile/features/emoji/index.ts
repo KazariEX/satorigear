@@ -1,7 +1,8 @@
 import { Character } from "../../../constants/character.ts";
 import { InlineKind } from "../../../constants/inline.ts";
+import { hasInlineColonBoundary } from "../../../inline/boundary.ts";
 import { appendInlineToken, inlineTokenText } from "../../../inline/tokens.ts";
-import { hasInlineColonBoundary, isAsciiDigit, isAsciiLetter } from "../../utils.ts";
+import { isAsciiDigit, isAsciiLetter } from "../../utils.ts";
 import type { SyntaxFeature } from "../../types.ts";
 
 function isShortcodeCharacter(code: number): boolean {

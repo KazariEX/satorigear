@@ -1,7 +1,6 @@
-import { Character } from "../constants/character.ts";
 import { InlineKind, InlineRole } from "../constants/inline.ts";
 import { emptyArray } from "../primitives.ts";
-import { isAsciiPunctuation, isAsciiWhitespace } from "../profile/utils.ts";
+import { boundaryAfter, boundaryBefore, BoundaryFlag } from "./boundary.ts";
 import {
   appendInlineToken,
   inlineTokenCount,
@@ -22,6 +21,7 @@ interface BaseDelimiterConfig {
   token: InlineKind;
   double?: DelimiterPair;
   allowIntraword?: boolean;
+  cjk?: boolean;
 }
 
 export type DelimiterConfig = BaseDelimiterConfig & (
@@ -64,11 +64,12 @@ const enum DelimiterConfigFlag {
   AllowIntraword = 1,
   MatchWholeRun = 2,
   RuleOfThree = 4,
+  CJK = 8,
 }
 
 // Feature flags occupy the low bits; the openers-bottom slot base follows them.
 const enum DelimiterConfigLayout {
-  BottomSlotBaseShift = 3,
+  BottomSlotBaseShift = 4,
   BottomSlotsPerConfig = 6,
 }
 
@@ -78,57 +79,29 @@ const enum DelimiterRunLayout {
   LengthModuloCount = 3,
 }
 
-const whitespace = /\s/uy;
-const punctuation = /[\p{P}\p{S}]/uy;
-
-const enum DelimiterClass {
-  Whitespace,
-  Punctuation,
-  Other,
-}
-
-const delimiterClasses = Uint8Array.from({ length: 128 }, (value, code) => (
-  isAsciiWhitespace(code) ? DelimiterClass.Whitespace
-    : isAsciiPunctuation(code) ? DelimiterClass.Punctuation
-      : DelimiterClass.Other
-));
-
-function delimiterCharacterClass(source: string, index: number): DelimiterClass {
-  if (index < 0 || index >= source.length) {
-    return DelimiterClass.Whitespace;
-  }
-  const code = source.charCodeAt(index);
-  if (code <= 0x7F) {
-    return delimiterClasses[code];
-  }
-  // A trailing surrogate belongs to the preceding code point only for a valid pair.
-  if (code >= Character.LowSurrogateStart && code <= Character.LowSurrogateEnd) {
-    const leading = source.charCodeAt(index - 1);
-    if (leading >= Character.HighSurrogateStart && leading <= Character.HighSurrogateEnd) {
-      index--;
-    }
-  }
-  if (whitespace.lastIndex = index, whitespace.test(source)) {
-    return DelimiterClass.Whitespace;
-  }
-  if (punctuation.lastIndex = index, punctuation.test(source)) {
-    return DelimiterClass.Punctuation;
-  }
-  return DelimiterClass.Other;
-}
+const delimiterPunctuationMask = BoundaryFlag.Punctuation | BoundaryFlag.Symbol;
 
 function flanking(source: string, start: number, end: number, config: ResolvedDelimiterConfig): number {
-  const before = delimiterCharacterClass(source, start - 1);
-  const after = delimiterCharacterClass(source, end);
-  // The higher class is inside the span.
-  if (before !== after) {
-    return before < after ? DelimiterRunState.CanOpen : DelimiterRunState.CanClose;
+  const cjk = (config.bits & DelimiterConfigFlag.CJK) !== 0;
+  const before = boundaryBefore(source, start, cjk);
+  const after = boundaryAfter(source, end, cjk);
+  const beforeSpace = before & BoundaryFlag.Whitespace;
+  const afterSpace = after & BoundaryFlag.Whitespace;
+  if (beforeSpace || afterSpace) {
+    return (afterSpace ? 0 : DelimiterRunState.CanOpen) | (beforeSpace ? 0 : DelimiterRunState.CanClose);
   }
-  // Equal punctuation admits both directions, as do ordinary characters for intraword delimiters.
-  return before === DelimiterClass.Punctuation ||
-    before === DelimiterClass.Other && (config.bits & DelimiterConfigFlag.AllowIntraword)
-    ? DelimiterRunState.CanOpen | DelimiterRunState.CanClose
-    : 0;
+  const beforePunctuation = before & delimiterPunctuationMask;
+  const afterPunctuation = after & delimiterPunctuationMask;
+  if (!(config.bits & DelimiterConfigFlag.AllowIntraword)) {
+    return (beforePunctuation ? DelimiterRunState.CanOpen : 0) | (afterPunctuation ? DelimiterRunState.CanClose : 0);
+  }
+  const adjacentCJK = cjk && (
+    (before & (BoundaryFlag.CJK | BoundaryFlag.IdeoVs)) | (after & BoundaryFlag.CJK)
+  );
+  return (
+    (!afterPunctuation || beforePunctuation || adjacentCJK ? DelimiterRunState.CanOpen : 0) |
+    (!beforePunctuation || afterPunctuation || adjacentCJK ? DelimiterRunState.CanClose : 0)
+  );
 }
 
 function canPair(opener: DelimiterRun, closer: DelimiterRun): boolean {
@@ -317,20 +290,20 @@ export function emitResolvedTokens(
   return result;
 }
 
-export function resolveDelimiterConfigs(
-  configs: readonly DelimiterConfig[],
-): readonly (ResolvedDelimiterConfig | undefined)[] {
-  const delimiterByKind: (ResolvedDelimiterConfig | undefined)[] = [];
-  configs.forEach((config, index) => {
-    delimiterByKind[config.token] = {
+export function resolveDelimiterConfigs(configs: DelimiterConfig[], cjk: boolean): readonly ResolvedDelimiterConfig[] {
+  const delimiters: ResolvedDelimiterConfig[] = [];
+  for (let i = 0; i < configs.length; i++) {
+    const config = configs[i];
+    delimiters[config.token] = {
       single: config.single,
       double: config.double,
       bits:
-        ((index * DelimiterConfigLayout.BottomSlotsPerConfig) << DelimiterConfigLayout.BottomSlotBaseShift) |
+        (i * DelimiterConfigLayout.BottomSlotsPerConfig << DelimiterConfigLayout.BottomSlotBaseShift) |
         (config.allowIntraword !== false ? DelimiterConfigFlag.AllowIntraword : 0) |
         (config.pairing.kind === "whole" ? DelimiterConfigFlag.MatchWholeRun : 0) |
-        (config.pairing.kind === "partial" && config.pairing.ruleOfThree ? DelimiterConfigFlag.RuleOfThree : 0),
+        (config.pairing.kind === "partial" && config.pairing.ruleOfThree ? DelimiterConfigFlag.RuleOfThree : 0) |
+        (cjk ? DelimiterConfigFlag.CJK : 0),
     };
-  });
-  return delimiterByKind;
+  }
+  return delimiters;
 }

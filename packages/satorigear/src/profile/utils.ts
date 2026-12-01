@@ -1,17 +1,14 @@
 import { Character } from "../constants/character.ts";
 
-const inlineColonBoundary = /(?<=[ \t\n\r\p{sc=Han}\p{sc=Hira}\p{sc=Kana}\p{sc=Hang}\p{P}])/uy;
-const nonSpaceAndLineEnding = /[^ \r\n]/;
-
 // A code point or a CRLF line ending occupies at most two UTF-16 units.
 export const maximumLabelUnits = 2 * 999;
-const labelCharacters = /^.{1,999}$/su;
+const malformedLabel = /^.{1000,}/su;
 
 // Definitions and references both validate the raw label before folding whitespace.
 export function referenceIdentifier(label: string): string {
   if (
     label.length > 999 && (
-      label.length > maximumLabelUnits || !labelCharacters.test(label.replaceAll("\r\n", "\n"))
+      label.length > maximumLabelUnits || malformedLabel.test(label.replaceAll("\r\n", "\n"))
     )
   ) {
     return "";
@@ -63,13 +60,7 @@ export function isSpaceTabOrLineEnding(code: number): boolean {
   );
 }
 
-export function hasInlineColonBoundary(source: string, start: number): boolean {
-  if (start <= 0) {
-    return true;
-  }
-  inlineColonBoundary.lastIndex = start;
-  return source.charCodeAt(start - 1) !== Character.Colon && inlineColonBoundary.test(source);
-}
+const nonSpaceAndLineEnding = /[^ \r\n]/;
 
 export function hasInlinePadding(value: string): boolean {
   return (

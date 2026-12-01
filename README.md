@@ -40,6 +40,7 @@ const parser = createParser({
   features: {
     attributes: true,
     binding: true,
+    cjk: true,
     component: true,
     emoji: true,
     footnote: true,
