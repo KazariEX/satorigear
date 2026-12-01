@@ -10,15 +10,6 @@ const disabledParser = createParser({ features: { attributes: false } });
 const defaultParser = createParser();
 
 describe("attributes", () => {
-  it("does not create span wrappers without component syntax", () => {
-    expect(parser.parse("[span]{.mark}\n").children[0]).toMatchObject({
-      type: "paragraph",
-      attributes: { class: "mark" },
-      children: [{ type: "text", value: "[span]" }],
-    });
-    expect(parser.parse("[plain]\n")).toEqual(defaultParser.parse("[plain]\n"));
-  });
-
   it("attaches attributes to structured inline nodes", () => {
     expect(parser.parse("**strong**{.bold} [link](url){target=_blank} `code`{lang=ts}\n").children[0])
       .toMatchObject({
@@ -41,6 +32,13 @@ describe("attributes", () => {
         { type: "text", value: " tail " },
         { type: "strong" },
       ],
+    });
+  });
+
+  it("separates shorthand and unquoted attributes with tabs", () => {
+    const source = "text {.wide\t#main\ttone=calm\tlang=en}";
+    expect(parser.parse(source).children[0]).toMatchObject({
+      attributes: { class: "wide", id: "main", tone: "calm", lang: "en" },
     });
   });
 
@@ -81,10 +79,38 @@ describe("attributes", () => {
     });
   });
 
+  it("promotes a single attributed paragraph to its blockquote", () => {
+    const single = parser.parse("> quote{.callout}\n").children[0];
+    expect(single).toMatchObject({
+      type: "blockquote",
+      attributes: { class: "callout" },
+      children: [{ type: "paragraph", children: [{ type: "text", value: "quote" }] }],
+    });
+
+    const multiple = parser.parse("> first{.local}\n>\n> second\n").children[0];
+    expect(multiple).not.toHaveProperty("attributes");
+    expect(multiple).toMatchObject({
+      type: "blockquote",
+      children: [
+        { type: "paragraph", attributes: { class: "local" } },
+        { type: "paragraph" },
+      ],
+    });
+  });
+
   it("does not consume mustaches, templates or leading attribute bags", () => {
     const source = ["{{ value }} ", "$", "{value}", "\n\n{value={nested}}\n"].join("");
     expect(parser.parse(source)).toEqual(defaultParser.parse(source));
     expect(bindingParser.parse("{.first} {.second}\n")).toEqual(parser.parse("{.first} {.second}\n"));
+  });
+
+  it("does not create span wrappers without component syntax", () => {
+    expect(parser.parse("[span]{.mark}\n").children[0]).toMatchObject({
+      type: "paragraph",
+      attributes: { class: "mark" },
+      children: [{ type: "text", value: "[span]" }],
+    });
+    expect(parser.parse("[plain]\n")).toEqual(defaultParser.parse("[plain]\n"));
   });
 
   it("composes native attributes with component syntax", () => {
@@ -132,25 +158,6 @@ describe("attributes", () => {
     expect(tree.children[0]).not.toHaveProperty("children.0.attributes");
   });
 
-  it("promotes a single attributed paragraph to its blockquote", () => {
-    const single = parser.parse("> quote{.callout}\n").children[0];
-    expect(single).toMatchObject({
-      type: "blockquote",
-      attributes: { class: "callout" },
-      children: [{ type: "paragraph", children: [{ type: "text", value: "quote" }] }],
-    });
-
-    const multiple = parser.parse("> first{.local}\n>\n> second\n").children[0];
-    expect(multiple).not.toHaveProperty("attributes");
-    expect(multiple).toMatchObject({
-      type: "blockquote",
-      children: [
-        { type: "paragraph", attributes: { class: "local" } },
-        { type: "paragraph" },
-      ],
-    });
-  });
-
   it("leaves attribute syntax inert by default", () => {
     expect(defaultParser.parse("**text**{.bold}\n")).toEqual(disabledParser.parse("**text**{.bold}\n"));
   });
@@ -170,13 +177,6 @@ describe("attributes", () => {
     expect(document.tree).toEqual(parser.parse(document.source));
     expect(document.tree.children[0]).toMatchObject({
       children: [{ type: "strong", attributes: { class: "new", ":bright": "true" } }],
-    });
-  });
-
-  it("separates shorthand and unquoted attributes with tabs", () => {
-    const source = "text {.wide\t#main\ttone=calm\tlang=en}";
-    expect(parser.parse(source).children[0]).toMatchObject({
-      attributes: { class: "wide", id: "main", tone: "calm", lang: "en" },
     });
   });
 });

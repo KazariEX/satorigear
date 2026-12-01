@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createParser } from "../../packages/satorigear/src/index.ts";
 
 const parser = createParser({ features: { table: true } });
+const defaultParser = createParser();
 
 describe("table", () => {
   it("builds aligned GFM tables with inline cell content", () => {
@@ -135,6 +136,14 @@ describe("table", () => {
       type: "list",
       children: [{ children: [{ type: "table" }] }],
     });
+  });
+
+  it("parses tables only when enabled", () => {
+    const source = "a | b\n--- | ---\nc | d\n";
+
+    expect(parser.parse(source).children[0]).toMatchObject({ type: "table" });
+    expect(parser.createDocument(source).tree).toEqual(parser.parse(source));
+    expect(defaultParser.parse(source).children[0]).toMatchObject({ type: "paragraph" });
   });
 
   it("promotes, splits, and demotes tables across edits", () => {

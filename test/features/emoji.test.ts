@@ -34,6 +34,8 @@ describe("emoji", () => {
     ["::smile:", []],
     [":a.b: :a/b: :$name: ::", []],
     ["中:smile: (:wave:)", [":smile:", ":wave:"]],
+    ["𠀀:smile:", [":smile:"]],
+    ["😀:smile:", []],
     [":smile::wave:", [":smile:"]],
   ])("applies shortcode grammar and component boundaries to %j", (source, expected) => {
     expect(emojisOf(source).map((node) => node.value)).toEqual(expected);

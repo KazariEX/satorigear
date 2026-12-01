@@ -60,6 +60,19 @@ describe("footnote", () => {
     });
   });
 
+  it("normalizes source labels while decoding their displayed value", () => {
+    const source = "call[^A\\+B]\n\n[^a\\+b]: note\n";
+    expect(parser.parse(source).children).toMatchObject([
+      {
+        children: [
+          { type: "text", value: "call" },
+          { type: "footnoteReference", identifier: "a\\+b", label: "A+B" },
+        ],
+      },
+      { type: "footnoteDefinition", identifier: "a\\+b", label: "a+b" },
+    ]);
+  });
+
   it("rejects empty, whitespace, and overlong labels", () => {
     const long = "a".repeat(1000);
     const source = [
@@ -131,41 +144,6 @@ describe("footnote", () => {
     });
   });
 
-  it("supports empty and interrupting definitions in containers", () => {
-    const source = [
-      "- paragraph",
-      "  [^a]: note",
-      "",
-      "[^empty]:",
-      "",
-    ].join("\n");
-    expect(parser.parse(source).children).toMatchObject([
-      {
-        type: "list",
-        children: [{
-          children: [
-            { type: "paragraph", children: [{ type: "text", value: "paragraph" }] },
-            { type: "footnoteDefinition", identifier: "a" },
-          ],
-        }],
-      },
-      { type: "footnoteDefinition", identifier: "empty", children: [] },
-    ]);
-  });
-
-  it("normalizes source labels while decoding their displayed value", () => {
-    const source = "call[^A\\+B]\n\n[^a\\+b]: note\n";
-    expect(parser.parse(source).children).toMatchObject([
-      {
-        children: [
-          { type: "text", value: "call" },
-          { type: "footnoteReference", identifier: "a\\+b", label: "A+B" },
-        ],
-      },
-      { type: "footnoteDefinition", identifier: "a\\+b", label: "a+b" },
-    ]);
-  });
-
   it("parses lazy lines and indented blocks inside definitions", () => {
     const source = [
       "call[^long]",
@@ -186,6 +164,28 @@ describe("footnote", () => {
         { type: "blockquote", children: [{ type: "paragraph" }] },
       ],
     });
+  });
+
+  it("supports empty and interrupting definitions in containers", () => {
+    const source = [
+      "- paragraph",
+      "  [^a]: note",
+      "",
+      "[^empty]:",
+      "",
+    ].join("\n");
+    expect(parser.parse(source).children).toMatchObject([
+      {
+        type: "list",
+        children: [{
+          children: [
+            { type: "paragraph", children: [{ type: "text", value: "paragraph" }] },
+            { type: "footnoteDefinition", identifier: "a" },
+          ],
+        }],
+      },
+      { type: "footnoteDefinition", identifier: "empty", children: [] },
+    ]);
   });
 
   it("composes with CommonMark containers", () => {

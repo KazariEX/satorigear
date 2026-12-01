@@ -6,6 +6,13 @@ const plusParser = createParser({ features: { frontmatter: { marker: "+" } } });
 const frontmatterParser = createParser({ features: { frontmatter: true } });
 
 describe("frontmatter", () => {
+  it("uses hyphen fences when enabled without options", () => {
+    expect(frontmatterParser.parse("---\ntitle: test\n---\n").children[0]).toMatchObject({
+      type: "yaml",
+      value: "title: test",
+    });
+  });
+
   it.each([
     {
       parser: hyphenParser,
@@ -43,13 +50,6 @@ describe("frontmatter", () => {
     });
   });
 
-  it("uses hyphen fences when enabled without options", () => {
-    expect(frontmatterParser.parse("---\ntitle: test\n---\n").children[0]).toMatchObject({
-      type: "yaml",
-      value: "title: test",
-    });
-  });
-
   it.each([
     { source: "---\na: b\n", parser: hyphenParser },
     { source: "+++\na = 'b'\n---\n", parser: plusParser },
@@ -76,6 +76,18 @@ describe("frontmatter", () => {
       type: "yaml",
       value: "title: test\n\n# heading",
     }]);
+  });
+
+  it("recognizes frontmatter again when its fence returns to the first line", () => {
+    const document = frontmatterParser.createDocument("---\ntitle: example\n---");
+
+    document.edit([{ start: 0, end: 0, text: "\n" }]);
+    expect(document.tree.children[0].type).toBe("thematicBreak");
+    expect(document.tree).toEqual(frontmatterParser.parse(document.source));
+
+    document.edit([{ start: 0, end: 1, text: "" }]);
+    expect(document.tree.children[0].type).toBe("yaml");
+    expect(document.tree).toEqual(frontmatterParser.parse(document.source));
   });
 
   it("does not treat a bounded rescan as the document start", () => {

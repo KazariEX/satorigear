@@ -82,26 +82,6 @@ describe("math", () => {
     });
   });
 
-  it("can require double-dollar inline math", () => {
-    expect(strictParser.parse("$a$ and $$b$$").children[0]).toMatchObject({
-      children: [
-        { type: "text", value: "$a$ and " },
-        { type: "inlineMath", value: "b" },
-      ],
-    });
-  });
-
-  it("composes with component and attributes", () => {
-    expect(componentParser.parse("[$x$]{.wide}").children[0]).toMatchObject({
-      children: [{
-        type: "inlineComponent",
-        name: "span",
-        attributes: { class: "wide" },
-        children: [{ type: "inlineMath", value: "x" }],
-      }],
-    });
-  });
-
   it("builds fenced math with metadata and indentation", () => {
     const source = "  $$ a&amp;\\*\n  x + y\n  $$$  \n";
     expect(parser.parse(source).children[0]).toEqual({
@@ -151,6 +131,26 @@ describe("math", () => {
     expect(parser.parse("- $$\n  x\n  $$\n").children[0]).toMatchObject({
       type: "list",
       children: [{ children: [{ type: "math", value: "x" }] }],
+    });
+  });
+
+  it("can require double-dollar inline math", () => {
+    expect(strictParser.parse("$a$ and $$b$$").children[0]).toMatchObject({
+      children: [
+        { type: "text", value: "$a$ and " },
+        { type: "inlineMath", value: "b" },
+      ],
+    });
+  });
+
+  it("composes with component and attributes", () => {
+    expect(componentParser.parse("[$x$]{.wide}").children[0]).toMatchObject({
+      children: [{
+        type: "inlineComponent",
+        name: "span",
+        attributes: { class: "wide" },
+        children: [{ type: "inlineMath", value: "x" }],
+      }],
     });
   });
 

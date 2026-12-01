@@ -21,33 +21,6 @@ function component(source: string): BlockComponent | InlineComponent {
 }
 
 describe("component", () => {
-  it("keeps component recognition independent from attribute parsing", () => {
-    const tree = componentParser.parse(":Card{tone=info} [span]{.mark}\n");
-    expect(tree.children[0]).toMatchObject({
-      type: "paragraph",
-      children: [
-        { type: "inlineComponent", name: "card", attributes: {} },
-        { type: "text", value: "{tone=info} " },
-        { type: "inlineComponent", name: "span", attributes: {} },
-        { type: "text", value: "{.mark}" },
-      ],
-    });
-    expect(componentParser.parse("::Card{tone=info}\n#header{.wide}\nbody\n::\n").children[0]).toMatchObject({
-      type: "blockComponent",
-      name: "card",
-      attributes: { tone: "info" },
-      children: [{
-        type: "blockComponent",
-        name: "template",
-        attributes: { class: "wide", name: "header" },
-      }],
-    });
-    expect(componentParser.parse("::Card\n---\ncount: 42\n---\n::\n").children[0]).toMatchObject({
-      type: "blockComponent",
-      children: [{ type: "yaml", value: "count: 42" }],
-    });
-  });
-
   it("builds fenced block components with normalized names and attributes", () => {
     const source = "::AlertBox[**Warning**]{kind=notice disabled disabled=\"true\" .wide .bright #first #last}\nbody\n::\n";
     expect(component(source)).toEqual({
@@ -92,6 +65,23 @@ describe("component", () => {
     expect(parser.parse(": Alert\n").children[0]).toMatchObject({ type: "paragraph" });
   });
 
+  it("supports line-start block shorthand", () => {
+    const tree = parser.parse(":Badge[**New**]{tone=info}\ntext :Icon\n");
+    expect(tree.children[0]).toMatchObject({
+      type: "blockComponent",
+      name: "badge",
+      attributes: { tone: "info" },
+      children: [{ type: "paragraph", children: [{ type: "strong" }] }],
+    });
+    expect(tree.children[1]).toMatchObject({
+      type: "paragraph",
+      children: [
+        { type: "text", value: "text " },
+        { type: "inlineComponent", name: "icon", children: [] },
+      ],
+    });
+  });
+
   it("matches nested component fences and ignores closers inside code fences", () => {
     const source = "::outer\n::inner\n```\n::\n```\n::\n::\n";
     const outer = component(source) as BlockComponent;
@@ -103,11 +93,29 @@ describe("component", () => {
     expect(outer.position?.end.offset).toBe(source.length - 1);
   });
 
+  it("supports nested components with independent fence sizes", () => {
+    const source = "::::outer\n::inner\ninside\n::\n::::\n";
+    expect(component(source)).toMatchObject({
+      name: "outer",
+      children: [{
+        type: "blockComponent",
+        name: "inner",
+        children: [{ type: "paragraph", children: [{ type: "text", value: "inside" }] }],
+      }],
+    });
+  });
+
   it("does not treat an invalid backtick fence as fenced code", () => {
     expect(component("::alert\n``` foo`bar\n::\n")).toMatchObject({
       type: "blockComponent",
       name: "alert",
     });
+  });
+
+  it("does not auto-close unmatched block fences", () => {
+    expect(parser.parse("::alert\nbody\n").children.some(
+      (node) => node.type === "blockComponent",
+    )).toBe(false);
   });
 
   it("captures YAML props as an uninterpreted node before component content", () => {
@@ -156,6 +164,18 @@ Body
       expect(value.children.at(-1)).toMatchObject({ type: "paragraph" });
       expect(value.children.some((node) => node.type === "code")).toBe(false);
     }
+  });
+
+  it("only consumes YAML props at the beginning of component content", () => {
+    const value = component("::card\nBody\n---\ncount: 42\n---\n::\n") as BlockComponent;
+    expect(value.children.some((node) => node.type === "yaml")).toBe(false);
+  });
+
+  it("keeps invalid closed component YAML as an uninterpreted node", () => {
+    expect(component("::card\n---\nitems: [\n---\n::\n")).toMatchObject({
+      type: "blockComponent",
+      children: [{ type: "yaml", value: "items: [" }],
+    });
   });
 
   it("builds explicit default and named slots as template components", () => {
@@ -240,53 +260,6 @@ End
     });
   });
 
-  it("only consumes YAML props at the beginning of component content", () => {
-    const value = component("::card\nBody\n---\ncount: 42\n---\n::\n") as BlockComponent;
-    expect(value.children.some((node) => node.type === "yaml")).toBe(false);
-  });
-
-  it("keeps invalid closed component YAML as an uninterpreted node", () => {
-    expect(component("::card\n---\nitems: [\n---\n::\n")).toMatchObject({
-      type: "blockComponent",
-      children: [{ type: "yaml", value: "items: [" }],
-    });
-  });
-
-  it("supports nested components with independent fence sizes", () => {
-    const source = "::::outer\n::inner\ninside\n::\n::::\n";
-    expect(component(source)).toMatchObject({
-      name: "outer",
-      children: [{
-        type: "blockComponent",
-        name: "inner",
-        children: [{ type: "paragraph", children: [{ type: "text", value: "inside" }] }],
-      }],
-    });
-  });
-
-  it("does not auto-close unmatched block fences", () => {
-    expect(parser.parse("::alert\nbody\n").children.some(
-      (node) => node.type === "blockComponent",
-    )).toBe(false);
-  });
-
-  it("supports line-start block shorthand", () => {
-    const tree = parser.parse(":Badge[**New**]{tone=info}\ntext :Icon\n");
-    expect(tree.children[0]).toMatchObject({
-      type: "blockComponent",
-      name: "badge",
-      attributes: { tone: "info" },
-      children: [{ type: "paragraph", children: [{ type: "strong" }] }],
-    });
-    expect(tree.children[1]).toMatchObject({
-      type: "paragraph",
-      children: [
-        { type: "text", value: "text " },
-        { type: "inlineComponent", name: "icon", children: [] },
-      ],
-    });
-  });
-
   it("builds inline leaf, container, props-only and nested components", () => {
     const source = "before :Icon :Badge[**New :Dot**]{:items=[\"a\",\"b\"]} :Card{disabled} after\n";
     expect(parser.parse(source).children[0]).toMatchObject({
@@ -349,6 +322,22 @@ End
     const source = ":8100\n\n::8100\nbody\n::\n";
     expect(JSON.stringify(parser.parse(source))).not.toContain("blockComponent");
     expect(JSON.stringify(parser.parse(source))).not.toContain("inlineComponent");
+  });
+
+  it.each([
+    ["word:Icon", []],
+    ["::Icon", []],
+    ["中:Icon (:Dot)", ["icon", "dot"]],
+    ["𠀀:Icon", ["icon"]],
+    ["😀:Icon", []],
+  ])("applies inline colon boundaries to %j", (source, expected) => {
+    const block = componentParser.parse(source).children[0];
+    const names = block?.type === "paragraph"
+      ? block.children
+        .filter((node): node is InlineComponent => node.type === "inlineComponent")
+        .map((node) => node.name)
+      : [];
+    expect(names).toEqual(expected);
   });
 
   it("does not pair component brackets across inline regions", () => {
@@ -514,6 +503,33 @@ End
     });
   });
 
+  it("keeps component recognition independent from attribute parsing", () => {
+    const tree = componentParser.parse(":Card{tone=info} [span]{.mark}\n");
+    expect(tree.children[0]).toMatchObject({
+      type: "paragraph",
+      children: [
+        { type: "inlineComponent", name: "card", attributes: {} },
+        { type: "text", value: "{tone=info} " },
+        { type: "inlineComponent", name: "span", attributes: {} },
+        { type: "text", value: "{.mark}" },
+      ],
+    });
+    expect(componentParser.parse("::Card{tone=info}\n#header{.wide}\nbody\n::\n").children[0]).toMatchObject({
+      type: "blockComponent",
+      name: "card",
+      attributes: { tone: "info" },
+      children: [{
+        type: "blockComponent",
+        name: "template",
+        attributes: { class: "wide", name: "header" },
+      }],
+    });
+    expect(componentParser.parse("::Card\n---\ncount: 42\n---\n::\n").children[0]).toMatchObject({
+      type: "blockComponent",
+      children: [{ type: "yaml", value: "count: 42" }],
+    });
+  });
+
   it("leaves component markers inert in the default profile", () => {
     const source = "::Alert\nbody\n::\n\n:Icon [span]\n";
     const tree = defaultParser.parse(source);
@@ -557,6 +573,29 @@ End
           { type: "inlineComponent", name: "badge", children: [{ type: "strong" }] },
         ],
       }],
+    });
+  });
+
+  it("preserves the component label when its body changes", () => {
+    const document = componentParser.createDocument("::Card[title]\nbody\n::\n");
+    expect(document.tree).toEqual(componentParser.parse(document.source));
+
+    const start = document.source.indexOf("body");
+    document.edit([{ start, end: start + 4, text: "first\nsecond" }]);
+    expect(document.tree).toEqual(componentParser.parse(document.source));
+    expect(document.tree.children[0]).toMatchObject({
+      type: "blockComponent",
+      children: [
+        {
+          type: "paragraph",
+          children: [{
+            type: "text",
+            value: "title",
+            position: { start: { line: 1, column: 8, offset: 7 } },
+          }],
+        },
+        { type: "paragraph", children: [{ type: "text", value: "first\nsecond" }] },
+      ],
     });
   });
 
@@ -609,5 +648,16 @@ End
     expect(document.tree.children.some(
       (node) => node.type === "blockComponent",
     )).toBe(false);
+  });
+
+  it("keeps a slot when a nested fence closes outside its parent", () => {
+    const document = componentParser.createDocument("::Outer\n:::Inner\n#footer\n::\n\n# heading\n\ntext");
+    const end = document.source.length;
+    document.edit([{ start: end, end, text: "\n:::" }]);
+    const fresh = componentParser.parse(document.source);
+    expect(document.tree).toEqual(fresh);
+    expect(fresh.children[0]).toMatchObject({
+      children: [expect.anything(), { type: "blockComponent", attributes: { name: "footer" } }],
+    });
   });
 });
