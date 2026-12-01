@@ -213,45 +213,47 @@ export class BlockScanner {
   }
 
   parse(source: string, profile: InlineProfile): Root {
-    this.#reset(source);
-    const children: RootSequence = [];
-    this.#context.scanBlockLines(source, this.#lines, this.tokens, void 0, void 0, children);
     const lines = this.#lines;
-    const locator = lines.locator();
-    const context = createBuildContext(source, this, profile, locator);
+    lines.scan(source);
+    try {
+      const children: RootSequence = [];
+      this.#context.scanBlockLines(source, lines, this.tokens, void 0, void 0, children);
+      const locator = lines.locator();
+      const context = createBuildContext(source, this, profile, locator);
 
-    let token = 0;
-    for (let index = 0; index < children.length; index++) {
-      const entry = children[index];
-      if (typeof entry === "number") {
-        lines.advanceToLine(entry);
-        children[index] = buildBlockNode(token, context);
-        token += this.tokens.nodeLength(token);
+      let token = 0;
+      for (let index = 0; index < children.length; index++) {
+        const entry = children[index];
+        if (typeof entry === "number") {
+          lines.advanceToLine(entry);
+          children[index] = buildBlockNode(token, context);
+          token += this.tokens.nodeLength(token);
+        }
       }
-    }
 
-    return {
-      type: "root",
-      children: children as TopLevelContent[],
-      position: {
-        start: {
-          line: 1,
-          column: 1,
-          offset: 0,
+      return {
+        type: "root",
+        children: children as TopLevelContent[],
+        position: {
+          start: {
+            line: 1,
+            column: 1,
+            offset: 0,
+          },
+          end: locator.locationEnd(),
         },
-        end: locator.locationEnd(),
-      },
-    };
+      };
+    }
+    finally {
+      // Token metadata can retain source slices while the parser is idle.
+      this.tokens.reset();
+    }
   }
 
   scan(source: string): void {
-    this.#reset(source);
-    this.#records = this.#context.scanRecords(source, this.#lines, this.tokens);
-  }
-
-  #reset(source: string): void {
     this.#lines.scan(source);
     this.tokens.reset();
+    this.#records = this.#context.scanRecords(source, this.#lines, this.tokens);
   }
 
   get records(): readonly BlockRecord[] {
