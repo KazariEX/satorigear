@@ -11,7 +11,7 @@ import {
 } from "../inline/tokens.ts";
 import { emptyArray } from "../primitives.ts";
 import { attributesEnd } from "./features/attributes/shared.ts";
-import { footnoteLabelAt } from "./features/footnote/shared.ts";
+import { footnoteLabelAt } from "./features/footnote.ts";
 import { referenceIdentifier } from "./utils.ts";
 import type { DefinitionLookup } from "../block/tokens.ts";
 

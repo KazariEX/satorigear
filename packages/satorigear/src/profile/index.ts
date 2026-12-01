@@ -7,7 +7,7 @@ import { feature as featureBreak } from "./features/break.ts";
 import { feature as featureCode } from "./features/code.ts";
 import { feature as featureComponent } from "./features/component/index.ts";
 import { feature as featureEmoji } from "./features/emoji/index.ts";
-import { feature as featureFootnote } from "./features/footnote/index.ts";
+import { feature as featureFootnote } from "./features/footnote.ts";
 import { feature as featureFormatting, type StrikethroughOptions } from "./features/formatting.ts";
 import { feature as featureFrontmatter, type FrontmatterOptions } from "./features/frontmatter.ts";
 import { feature as featureHeading } from "./features/heading.ts";
