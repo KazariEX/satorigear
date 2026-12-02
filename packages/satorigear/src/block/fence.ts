@@ -17,12 +17,11 @@ interface Fence extends BlockStartRegistration {
 export function createFence(options: FenceOptions): Fence {
   const { marker, minimumLength, allowMarkerInInfo, normalizeEndings, build } = options;
   const escaped = "\\u" + marker.toString(16).padStart(4, "0");
-  const group = `(?:${escaped.repeat(minimumLength)})`;
-  const remains = `${escaped}{0,${minimumLength - 1}}`;
-  const opening = new RegExp(`${group}+${remains + (
-    allowMarkerInInfo ? "" : `(?=[^${escaped}\\r\\n]*(?:\\r|\\n|$))`
-  )}`, "y");
-  const closing = new RegExp(`${group}*${remains}[ \t]*`, "y");
+  const minimum = escaped.repeat(minimumLength);
+  const remaining = `(?:${minimum})*${escaped}{0,${minimumLength - 1}}`;
+  const checkInfo = allowMarkerInInfo ? "" : `(?=[^${escaped}\\r\\n]*(?:\\r|\\n|$))`;
+  const opening = new RegExp(minimum + remaining + checkInfo, "y");
+  const closing = new RegExp(remaining + "[ \t]*", "y");
 
   function openingEnd(source: string, offset: number): number {
     opening.lastIndex = offset;
