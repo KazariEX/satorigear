@@ -66,8 +66,6 @@ function scanLineEnding(source: string, start: number, tokens: number[]): number
   if (source.charCodeAt(start) === Character.CarriageReturn && source.charCodeAt(next) === Character.LineFeed) {
     next++;
   }
-  // A hard break spans its indentation, while its position ends at the next line start.
-  const lineStart = next;
   while (source.charCodeAt(next) === Character.Space) {
     next++;
   }
@@ -76,7 +74,7 @@ function scanLineEnding(source: string, start: number, tokens: number[]): number
     while (source.charCodeAt(spaces - 1) === Character.Space) {
       spaces--;
     }
-    tokens.push(InlineKind.HardBreak, spaces, next, lineStart);
+    tokens.push(InlineKind.HardBreak, spaces, next, 0);
   }
   else {
     tokens.push(InlineKind.Newline, start, next, 0);

@@ -1,6 +1,5 @@
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
-import { inlineTokenData } from "../../inline/tokens.ts";
 import type { BlockLines } from "../../block/lines.ts";
 import type { SyntaxFeature } from "../types.ts";
 
@@ -65,14 +64,13 @@ export const feature: SyntaxFeature = {
       {
         kind: "leaf",
         token: InlineKind.HardBreak,
-        build(tokenIndex, position, context) {
-          const lineStart = inlineTokenData(context.tokens, tokenIndex);
+        build(tokenIndex, position) {
+          // Exclude consumed indentation from the end position.
+          position.end.offset -= position.end.column - 1;
+          position.end.column = 1;
           return {
             type: "break",
-            position: {
-              start: position.start,
-              end: context.locator.locationAt(context.view.mapOffset(lineStart - 1) + 1),
-            },
+            position,
           };
         },
       },

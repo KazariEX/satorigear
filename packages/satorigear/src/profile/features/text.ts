@@ -29,11 +29,10 @@ export const feature: SyntaxFeature = {
             if (next === Character.CarriageReturn && source.charCodeAt(offset) === Character.LineFeed) {
               offset++;
             }
-            const lineStart = offset;
             while (source.charCodeAt(offset) === Character.Space) {
               offset++;
             }
-            appendInlineToken(tokens, InlineKind.HardBreak, start, offset, lineStart);
+            appendInlineToken(tokens, InlineKind.HardBreak, start, offset);
             return offset;
           }
           if (isAsciiPunctuation(next)) {
