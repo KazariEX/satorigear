@@ -26,7 +26,8 @@ export interface SourceChange {
 
 // Scanner-owned top-level records combine source and token geometry.
 export interface BlockRecord extends SourceSpan {
-  // Furthest source boundary whose contents can affect this record.
+  // Each block carries forward the furthest offset it or any earlier block may depend on,
+  // so these ends never decrease and binary search can find the first block an edit may affect.
   dependencyEnd: number;
   tokenStart: number;
 }
@@ -191,7 +192,6 @@ export class BlockScanContext {
         dependencyEnd: Math.max(end, this.#lookaheadEnd),
         tokenStart: tokenOffset + tokenStart,
       });
-      this.#lookaheadEnd = 0;
     }, stopsBefore);
     return records;
   }
@@ -201,6 +201,9 @@ export class BlockScanContext {
 export type BlockStructure = Pick<BlockScanner, "builds" | "records" | "tokens">;
 
 export class BlockScanner {
+  // Document edits borrow and return a shared token buffer.
+  static #replacement?: BlockTokenStream;
+
   #context: BlockScanContext;
   #lines = new BlockLines();
   #records: BlockRecord[] = [];
@@ -273,10 +276,7 @@ export class BlockScanner {
 
     // 1. Locate a conservative block restart and update the physical lines around the edit.
     const records = this.#records;
-    let affectedIndex = records.findIndex((record) => record.dependencyEnd >= changedSpan.start);
-    if (affectedIndex < 0) {
-      affectedIndex = Math.max(0, records.length - 1);
-    }
+    const affectedIndex = findAffectedRecord(records, changedSpan.start);
     const affectedRecord = records[affectedIndex];
     const restartIndex = (
       // Only the leading gap has no preceding record to provide the usual one-record lookbehind.
@@ -294,7 +294,8 @@ export class BlockScanner {
     const oldTokenStart = restartRecord?.tokenStart ?? 0;
 
     // 2. Rescan from that boundary until the unchanged suffix starts at a shared root block boundary.
-    const replacement = new BlockTokenStream();
+    const replacement = BlockScanner.#replacement ?? new BlockTokenStream();
+    BlockScanner.#replacement = void 0;
     const scanLines = scanLineStart === 0 ? lines : lines.view(scanLineStart);
     let oldRecordEnd = records.length;
     let candidate = affectedIndex;
@@ -320,7 +321,7 @@ export class BlockScanner {
     // 3. Replace the rescanned token window, then map the narrowed token damage to record ranges.
     const oldTokenLength = this.tokens.length;
     const oldTokenEnd = records[oldRecordEnd]?.tokenStart ?? oldTokenLength;
-    const tokenChange: BlockTokenChange = this.tokens.replace(
+    const tokenChange = this.tokens.replace(
       oldTokenStart,
       oldTokenEnd,
       replacement,
@@ -328,6 +329,8 @@ export class BlockScanner {
       oldChangedEnd,
       offsetDelta,
     );
+    replacement.reset();
+    BlockScanner.#replacement = replacement;
     const tokenDelta = tokenChange.newEnd - tokenChange.oldEnd;
     // Record ranges are contiguous, and their starts remain in old coordinates until suffix shifting below.
     let oldRecordStart = stableBlockCount;
@@ -351,6 +354,8 @@ export class BlockScanner {
         record.tokenStart += tokenDelta;
       }
     }
+    joinRecordDependencies(records, stableBlockCount, newRecordEnd);
+    joinRecordDependencies(records, newRecordEnd, records.length);
 
     return {
       newRecordEnd,
@@ -360,5 +365,30 @@ export class BlockScanner {
       stableBlockCount,
       tokenChange,
     };
+  }
+}
+
+function findAffectedRecord(records: readonly BlockRecord[], offset: number): number {
+  let low = 0;
+  let high = records.length - 1;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (records[middle].dependencyEnd < offset) {
+      low = middle + 1;
+    }
+    else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
+// Each range already has monotonic dependency ends. Only its leading records can need raising.
+function joinRecordDependencies(records: BlockRecord[], start: number, end: number): void {
+  if (start > 0) {
+    const dependencyEnd = records[start - 1].dependencyEnd;
+    for (let index = start; index < end && records[index].dependencyEnd < dependencyEnd; index++) {
+      records[index].dependencyEnd = dependencyEnd;
+    }
   }
 }
