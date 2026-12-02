@@ -258,12 +258,7 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
     listSpread ||= trailingBlank;
     trailingBlank = false;
     tokens.push(BlockKind.ListItemOpen, marker.offset, marker.end);
-    itemLines = context.createLineView(
-      lines,
-      index,
-      marker.contentOffset,
-      marker.contentPrefixColumns,
-    );
+    itemLines = lines.child(index, marker.contentOffset, marker.contentPrefixColumns);
     let hasContent = marker.hasContent;
     // Probe the paragraph leaf only when an underindented line needs lazy continuation.
     let paragraphLeaf = hasContent ? ParagraphLeafState.Unknown : ParagraphLeafState.No;

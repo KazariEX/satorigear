@@ -197,6 +197,7 @@ class Index0 {
 }
 
 export class BlockLines implements SourceLocator {
+  #child?: BlockLines;
   #fields: Int32Array;
   #length = 0;
   #locatorLine = 1;
@@ -457,9 +458,21 @@ export class BlockLines implements SourceLocator {
     this.push(start, end, next, prefixColumns, lazy);
   }
 
+  /** Returns a reusable projected view for nested blocks inside this view. */
+  child(
+    index: number,
+    start = this.start(index),
+    prefixColumns = this.prefixColumns(index),
+  ): BlockLines {
+    const child = this.#child ??= new BlockLines();
+    child.resetFrom(this, index, start, prefixColumns);
+    return child;
+  }
+
   /** Borrows a range for reading; the owner retains the backing store. */
   view(start: number, end = this.length): BlockLines {
     const result = new BlockLines(this.#sourceLength, 0);
+    result.#child = this.#child;
     result.#fields = this.#fields.subarray(
       start * BlockLineField.Stride,
       end * BlockLineField.Stride,

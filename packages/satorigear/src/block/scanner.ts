@@ -35,8 +35,6 @@ export interface BlockRecord extends SourceSpan {
 type RootSequence = (TopLevelContent | number)[];
 
 export class BlockScanContext {
-  #lineViews: BlockLines[] = [];
-  #scanDepth = 0;
   #lookaheadEnd = 0;
   #profile: BlockProfile;
   #unwrappedLine = new BlockLines();
@@ -69,19 +67,6 @@ export class BlockScanContext {
     this.#lookaheadEnd = Math.max(this.#lookaheadEnd, end);
   }
 
-  /** Borrows the projected view for children of the active scan. */
-  createLineView(
-    lines: BlockLines,
-    index: number,
-    start: number,
-    prefixColumns: number,
-  ): BlockLines {
-    const depth = this.#scanDepth - 1;
-    const view = this.#lineViews[depth] ??= new BlockLines();
-    view.resetFrom(lines, index, start, prefixColumns);
-    return view;
-  }
-
   /** Scans direct blocks in a line view and visits their line and token ranges. */
   scanBlockLines(
     source: string,
@@ -93,85 +78,79 @@ export class BlockScanContext {
   ): void {
     const { starts, fallback } = this.#profile;
     const physicallyContiguous = lines.physicallyContiguous();
-    this.#scanDepth++;
-    try {
-      for (let index = 0; index < lines.length;) {
-        let start = lines.start(index);
-        let lineEnd = lines.end(index);
-        while (start === lineEnd) {
-          if (++index === lines.length) {
-            return;
-          }
-          start = lines.start(index);
-          lineEnd = lines.end(index);
-        }
-        // Scan leading whitespace once to distinguish blank lines from block indent.
-        let contentOffset = start;
-        let columns = physicallyContiguous ? 0 : lines.prefixColumns(index);
-        let code = Character.VirtualBlockIndent;
-        while (contentOffset < lineEnd) {
-          code = source.charCodeAt(contentOffset);
-          if (code !== Character.Space && code !== Character.CharacterTabulation) {
-            break;
-          }
-          columns += code === Character.Space ? 1 : 4 - columns % 4;
-          contentOffset++;
-        }
-        if (contentOffset === lineEnd) {
-          index++;
-          continue;
-        }
-        if (stopsBefore?.(start)) {
+    for (let index = 0; index < lines.length;) {
+      let start = lines.start(index);
+      let lineEnd = lines.end(index);
+      while (start === lineEnd) {
+        if (++index === lines.length) {
           return;
         }
-        if (columns > 3) {
-          contentOffset = -1;
-          code = Character.VirtualBlockIndent;
+        start = lines.start(index);
+        lineEnd = lines.end(index);
+      }
+      // Scan leading whitespace once to distinguish blank lines from block indent.
+      let contentOffset = start;
+      let columns = physicallyContiguous ? 0 : lines.prefixColumns(index);
+      let code = Character.VirtualBlockIndent;
+      while (contentOffset < lineEnd) {
+        code = source.charCodeAt(contentOffset);
+        if (code !== Character.Space && code !== Character.CharacterTabulation) {
+          break;
         }
-        const lineStart = index;
-        const tokenStart = tokens.length;
-        const result = (
-          starts[code + 1]?.(source, lines, tokens, index, contentOffset, this) ??
-          fallback?.(source, lines, tokens, index, contentOffset, this)
-        );
-        if (result === void 0) {
-          throw new Error("No block fallback");
-        }
-        if (typeof result === "number") {
-          index = result;
-          sequence?.push(lineStart);
+        columns += code === Character.Space ? 1 : 4 - columns % 4;
+        contentOffset++;
+      }
+      if (contentOffset === lineEnd) {
+        index++;
+        continue;
+      }
+      if (stopsBefore?.(start)) {
+        return;
+      }
+      if (columns > 3) {
+        contentOffset = -1;
+        code = Character.VirtualBlockIndent;
+      }
+      const lineStart = index;
+      const tokenStart = tokens.length;
+      const result = (
+        starts[code + 1]?.(source, lines, tokens, index, contentOffset, this) ??
+        fallback?.(source, lines, tokens, index, contentOffset, this)
+      );
+      if (result === void 0) {
+        throw new Error("No block fallback");
+      }
+      if (typeof result === "number") {
+        index = result;
+        sequence?.push(lineStart);
+      }
+      else {
+        index = result.nextLine;
+        if (sequence) {
+          const last = index - 1;
+          const afterEnding = result.end > lines.end(last) && result.end === lines.next(last);
+          result.node.position = {
+            start: {
+              line: lineStart + 1,
+              column: result.start - start + 1,
+              offset: result.start,
+            },
+            end: {
+              line: last + (afterEnding ? 2 : 1),
+              column: afterEnding ? 1 : result.end - lines.start(last) + 1,
+              offset: result.end,
+            },
+          };
+          if (result.definitionKey !== void 0) {
+            tokens.addDefinition(result.definitionKey);
+          }
+          sequence.push(result.node);
         }
         else {
-          index = result.nextLine;
-          if (sequence) {
-            const last = index - 1;
-            const afterEnding = result.end > lines.end(last) && result.end === lines.next(last);
-            result.node.position = {
-              start: {
-                line: lineStart + 1,
-                column: result.start - start + 1,
-                offset: result.start,
-              },
-              end: {
-                line: last + (afterEnding ? 2 : 1),
-                column: afterEnding ? 1 : result.end - lines.start(last) + 1,
-                offset: result.end,
-              },
-            };
-            if (result.definitionKey !== void 0) {
-              tokens.addDefinition(result.definitionKey);
-            }
-            sequence.push(result.node);
-          }
-          else {
-            tokens.push(BlockKind.DirectNode, result.start, result.end, result);
-          }
+          tokens.push(BlockKind.DirectNode, result.start, result.end, result);
         }
-        visit?.(lineStart, index, tokenStart);
       }
-    }
-    finally {
-      this.#scanDepth--;
+      visit?.(lineStart, index, tokenStart);
     }
   }
 

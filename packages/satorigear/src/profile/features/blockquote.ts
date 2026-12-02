@@ -78,12 +78,7 @@ export const feature: SyntaxFeature = {
         start(source, lines, tokens, start, contentOffset, context) {
           // Dispatch on `>` proves the opening marker before this container starts.
           const firstMarker = blockQuoteOffset(source, lines, start, contentOffset)!;
-          const quoteLines = context.createLineView(
-            lines,
-            start,
-            firstMarker.offset,
-            firstMarker.prefixColumns,
-          );
+          const quoteLines = lines.child(start, firstMarker.offset, firstMarker.prefixColumns);
           let index = start + 1;
           let lazyParagraph: boolean | undefined;
           for (; index < lines.length; index++) {

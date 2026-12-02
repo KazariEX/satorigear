@@ -127,7 +127,7 @@ export const feature: SyntaxFeature = {
             return;
           }
           const bodyStart = trimLineWhitespaceStart(source, markerEnd, lineEnd);
-          const definitionLines = context.createLineView(lines, start, bodyStart, 0);
+          const definitionLines = lines.child(start, bodyStart, 0);
           let index = start + 1;
           let lazyParagraph: boolean | undefined;
           while (index < lines.length) {
