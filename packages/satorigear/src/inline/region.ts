@@ -59,12 +59,12 @@ class InlineRegionResolver implements DefinitionLookup {
 
   updateTokens(region: InlineRegion, initial: boolean): void {
     const hasPaddedLineFeed = this.#blockTokens.value(region.tokenStart) === paddedLineFeed;
-    region.rawTokens = this.#profile.tokenize(
+    const rawTokens = this.#profile.tokenize(
       region.text,
       hasPaddedLineFeed,
       hasPaddedLineFeed || !initial ? void 0 : region.mappings,
     );
-    this.#resolve(region);
+    this.#resolve(region, rawTokens);
   }
 
   updateDefinitions(region: InlineRegion, changes: ReadonlySet<string>): boolean {
@@ -75,16 +75,17 @@ class InlineRegionResolver implements DefinitionLookup {
     if (dependencies !== definitionAny && !isDefinitionShared(dependencies, changes)) {
       return false;
     }
-    this.#resolve(region);
+    this.#resolve(region, region.rawTokens);
     return true;
   }
 
-  #resolve(region: InlineRegion): void {
+  #resolve(region: InlineRegion, rawTokens: InlineTokenStream): void {
     this.#dependencies = void 0;
-    region.tokens = region.rawTokens.length
-      ? this.#profile.resolve(region.text, region.rawTokens, this)
-      : region.rawTokens;
+    region.tokens = rawTokens.length
+      ? this.#profile.resolve(region.text, rawTokens, this)
+      : rawTokens;
     region.dependencies = this.#dependencies;
+    region.rawTokens = this.#dependencies ? rawTokens : emptyArray;
   }
 }
 
