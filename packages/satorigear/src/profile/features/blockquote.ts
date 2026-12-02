@@ -64,13 +64,11 @@ export const feature: SyntaxFeature = {
         codes: [
           Character.GreaterThanSign,
         ],
-        unwrap(source, lines, index, contentOffset, target) {
+        unwrap(source, lines, index, contentOffset) {
           const marker = blockQuoteOffset(source, lines, index, contentOffset);
-          if (!marker) {
-            return false;
+          if (marker) {
+            return lines.child(index, marker.offset, marker.prefixColumns);
           }
-          target.resetFrom(lines, index, marker.offset, marker.prefixColumns);
-          return true;
         },
         interrupt() {
           return true;

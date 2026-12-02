@@ -108,14 +108,12 @@ export const feature: SyntaxFeature = {
         codes: [
           Character.LeftSquareBracket,
         ],
-        unwrap(source, lines, index, contentOffset, target) {
+        unwrap(source, lines, index, contentOffset) {
           const lineEnd = lines.end(index);
           const markerEnd = definitionMarkerEnd(source, contentOffset, lineEnd);
-          if (markerEnd === void 0) {
-            return false;
+          if (markerEnd !== void 0) {
+            return lines.child(index, trimLineWhitespaceStart(source, markerEnd, lineEnd), 0);
           }
-          target.resetFrom(lines, index, trimLineWhitespaceStart(source, markerEnd, lineEnd), 0);
-          return true;
         },
         interrupt(source, lines, index, contentOffset) {
           return definitionMarkerEnd(source, contentOffset, lines.end(index)) !== void 0;

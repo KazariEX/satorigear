@@ -445,27 +445,11 @@ export class BlockLines implements SourceLocator {
     }
   }
 
-  resetFrom(
-    lines: BlockLines,
-    index: number,
-    start = lines.start(index),
-    prefixColumns = lines.prefixColumns(index),
-    lazy = lines.lazy(index),
-  ): void {
-    const end = lines.end(index);
-    const next = lines.next(index);
-    this.#length = 0;
-    this.push(start, end, next, prefixColumns, lazy);
-  }
-
-  /** Returns a reusable projected view for nested blocks inside this view. */
-  child(
-    index: number,
-    start = this.start(index),
-    prefixColumns = this.prefixColumns(index),
-  ): BlockLines {
+  /** Resets the nested child view. Consume it before scanning a sibling. */
+  child(index: number, start: number, prefixColumns: number): BlockLines {
     const child = this.#child ??= new BlockLines();
-    child.resetFrom(this, index, start, prefixColumns);
+    child.#length = 0;
+    child.pushFrom(this, index, start, prefixColumns);
     return child;
   }
 

@@ -395,13 +395,11 @@ export function feature(taskList = false): SyntaxFeature {
             Character.DigitEight,
             Character.DigitNine,
           ],
-          unwrap(source, lines, index, contentOffset, target) {
+          unwrap(source, lines, index, contentOffset) {
             const marker = listMarkerAt(source, lines, index, contentOffset);
-            if (!marker) {
-              return false;
+            if (marker) {
+              return lines.child(index, marker.contentOffset, marker.contentPrefixColumns);
             }
-            target.resetFrom(lines, index, marker.contentOffset, marker.contentPrefixColumns);
-            return true;
           },
           interrupt(source, lines, index, contentOffset) {
             interruptingMarker.lastIndex = contentOffset;

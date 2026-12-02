@@ -34,8 +34,7 @@ type BlockUnwrap = (
   lines: BlockLines,
   index: number,
   contentOffset: number,
-  target: BlockLines,
-) => boolean;
+) => BlockLines | undefined;
 
 export interface BlockStartRegistration {
   codes: readonly number[];
@@ -90,8 +89,8 @@ function composeUnwraps(unwraps: BlockUnwrap[]): BlockUnwrap | undefined {
     const unwrap = unwraps[index];
     const next = chain;
     chain = next
-      ? (source, lines, tokens, index, target) => (
-        unwrap(source, lines, tokens, index, target) || next(source, lines, tokens, index, target)
+      ? (source, lines, index, offset) => (
+        unwrap(source, lines, index, offset) ?? next(source, lines, index, offset)
       )
       : unwrap;
   }

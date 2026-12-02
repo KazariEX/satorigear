@@ -37,7 +37,6 @@ type RootSequence = (TopLevelContent | number)[];
 export class BlockScanContext {
   #lookaheadEnd = 0;
   #profile: BlockProfile;
-  #unwrappedLine = new BlockLines();
   startsInterruptingBlock: BlockProfile["interrupt"];
 
   constructor(profile: BlockProfile) {
@@ -54,8 +53,9 @@ export class BlockScanContext {
         return false;
       }
       const unwrap = this.#profile.unwraps[source.charCodeAt(contentOffset)];
-      if (unwrap?.(source, contentLines, contentIndex, contentOffset, this.#unwrappedLine)) {
-        contentLines = this.#unwrappedLine;
+      const child = unwrap?.(source, contentLines, contentIndex, contentOffset);
+      if (child) {
+        contentLines = child;
         contentIndex = 0;
         continue;
       }
