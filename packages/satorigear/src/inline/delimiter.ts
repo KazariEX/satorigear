@@ -127,7 +127,7 @@ function canPair(opener: DelimiterRun, closer: DelimiterRun): boolean {
 }
 
 export class DelimiterStack {
-  readonly #replacements: DelimiterReplacement[][] = [];
+  #replacements?: DelimiterReplacement[][];
   readonly #runs: DelimiterRun[] = [];
 
   add(source: string, tokens: InlineTokenStream, tokenIndex: number, config: ResolvedDelimiterConfig): void {
@@ -226,8 +226,9 @@ export class DelimiterStack {
       tokens[index * InlineTokenField.Stride | InlineTokenField.Kind] = kind;
       return;
     }
-    this.#replacements[index] ??= [];
-    this.#replacements[index].push({ start, end, kind });
+    const replacements = this.#replacements ??= [];
+    replacements[index] ??= [];
+    replacements[index].push({ start, end, kind });
   }
 
   finish(tokens: number[]): InlineTokenStream {
