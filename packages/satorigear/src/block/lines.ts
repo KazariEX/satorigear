@@ -206,9 +206,12 @@ export class BlockLines implements SourceLocator {
   #normalized = true;
   #sourceLength: number;
 
-  constructor(sourceLength = 0, capacity: number = BlockLineCapacity.Initial) {
+  constructor(
+    sourceLength = 0,
+    fields: Int32Array = new Int32Array(BlockLineCapacity.Initial * BlockLineField.Stride),
+  ) {
     this.#sourceLength = sourceLength;
-    this.#fields = new Int32Array(capacity * BlockLineField.Stride);
+    this.#fields = fields;
   }
 
   /** Rebuilds the physical line index while retaining its backing store. */
@@ -453,14 +456,14 @@ export class BlockLines implements SourceLocator {
     return child;
   }
 
-  /** Borrows a range for reading; the owner retains the backing store. */
-  view(start: number, end = this.length): BlockLines {
-    const result = new BlockLines(this.#sourceLength, 0);
-    result.#child = this.#child;
-    result.#fields = this.#fields.subarray(
-      start * BlockLineField.Stride,
-      end * BlockLineField.Stride,
+  /** Component bodies scan this borrowed range to completion before the owner resumes. */
+  view(start: number, end: number): BlockLines {
+    const result = new BlockLines(
+      this.#sourceLength,
+      this.#fields.subarray(start * BlockLineField.Stride, end * BlockLineField.Stride),
     );
+    // A range stays at the same nesting depth. Its child can overwrite the owner's idle child.
+    result.#child = this.#child;
     result.#length = end - start;
     result.#normalized = this.#normalized;
     return result;
