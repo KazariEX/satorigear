@@ -122,7 +122,7 @@ function scanLinkTail(source: string, start: number, tokens: number[]): number {
     }
   }
   const end = offset + 1;
-  appendInlineToken(tokens, InlineKind.LinkTail, start, end, destinationEnd - start);
+  appendInlineToken(tokens, InlineKind.LinkTail, start, end, destinationEnd);
   return end;
 }
 
@@ -184,16 +184,14 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
     }
     : (openToken, closeToken, position, children, context) => {
       const source = context.view.text;
-      const tokenStart = inlineTokenStart(context.tokens, closeToken);
       const end = inlineTokenEnd(context.tokens, closeToken) - 1;
-      let start = tokenStart + 2;
+      let start = inlineTokenStart(context.tokens, closeToken) + 2;
       let destinationEnd = end;
       let title: string | null = null;
 
       // Only the general form records a separate end for its destination.
-      const endInTail = inlineTokenData(context.tokens, closeToken);
-      if (endInTail) {
-        const resourceEnd = tokenStart + endInTail;
+      const resourceEnd = inlineTokenData(context.tokens, closeToken);
+      if (resourceEnd) {
         start = skipWhitespace(source, start, resourceEnd);
         destinationEnd = resourceEnd;
         if (source.charCodeAt(start) === Character.LessThanSign) {

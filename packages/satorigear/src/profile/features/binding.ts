@@ -40,7 +40,7 @@ export const feature: SyntaxFeature = {
             return -1;
           }
           const end = close + 2;
-          appendInlineToken(tokens, InlineKind.Binding, start, end, valueEnd - start);
+          appendInlineToken(tokens, InlineKind.Binding, start, end, valueEnd);
           return end;
         },
       },
@@ -51,10 +51,9 @@ export const feature: SyntaxFeature = {
         token: InlineKind.Binding,
         build(tokenIndex, position, context) {
           const source = context.view.text;
-          const tokenStart = inlineTokenStart(context.tokens, tokenIndex);
-          const start = tokenStart + 2;
+          const start = inlineTokenStart(context.tokens, tokenIndex) + 2;
           const end = inlineTokenEnd(context.tokens, tokenIndex) - 2;
-          const separator = tokenStart + inlineTokenData(context.tokens, tokenIndex);
+          const separator = inlineTokenData(context.tokens, tokenIndex);
           const value = source.slice(start, separator).trim();
           const defaultValue = separator === end ? "" : source.slice(separator + 2, end).trim();
           const attributes: Attributes = { ":value": value };
