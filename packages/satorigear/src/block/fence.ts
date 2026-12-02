@@ -1,5 +1,5 @@
 import { Character } from "../constants/character.ts";
-import { type BlockLines, physicalColumnAt, trimLineWhitespaceStart } from "./lines.ts";
+import { type BlockLines, tabWidthAt, trimLineWhitespaceStart } from "./lines.ts";
 import type { BlockStartRegistration, DirectNode } from "./profile.ts";
 
 interface FenceOptions {
@@ -159,7 +159,7 @@ function logicalFenceContent(
         columns++;
       }
       else if (code === Character.CharacterTabulation) {
-        columns += 4 - physicalColumnAt(source, offset) % 4;
+        columns += tabWidthAt(source, offset);
       }
       else {
         break;

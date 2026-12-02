@@ -560,19 +560,18 @@ export function trimLineWhitespaceEnd(source: string, start: number, end: number
   return end;
 }
 
-export function physicalColumnAt(source: string, offset: number): number {
+export function tabWidthAt(source: string, offset: number): number {
   let start = offset;
   while (start > 0) {
     const code = source.charCodeAt(start - 1);
-    if (code === Character.LineFeed || code === Character.CarriageReturn) {
+    if (
+      code === Character.CharacterTabulation ||
+      code === Character.LineFeed ||
+      code === Character.CarriageReturn
+    ) {
       break;
     }
     start--;
   }
-  let column = 0;
-  while (start < offset) {
-    column += source.charCodeAt(start) === Character.CharacterTabulation ? 4 - (column % 4) : 1;
-    start++;
-  }
-  return column;
+  return 4 - (offset - start & 3);
 }

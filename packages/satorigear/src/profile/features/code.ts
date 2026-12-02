@@ -1,6 +1,6 @@
 import type { Code } from "mdast";
 import { createFence } from "../../block/fence.ts";
-import { type BlockLines, isBlankLine, lineIndentOffset, physicalColumnAt } from "../../block/lines.ts";
+import { type BlockLines, isBlankLine, lineIndentOffset, tabWidthAt } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
 import { decodeString } from "../../inline/decode.ts";
@@ -76,7 +76,7 @@ function indentedContent(source: string, lines: BlockLines, start: number, end: 
         columns++;
       }
       else if (code === Character.CharacterTabulation) {
-        columns += Math.max(4 - columns, 4 - physicalColumnAt(source, offset) % 4);
+        columns += Math.max(4 - columns, tabWidthAt(source, offset));
       }
       else {
         break;

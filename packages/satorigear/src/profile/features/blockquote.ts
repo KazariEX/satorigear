@@ -1,10 +1,5 @@
 import type { Blockquote } from "mdast";
-import {
-  type BlockLines,
-  isBlankLine,
-  lineIndentOffset,
-  physicalColumnAt,
-} from "../../block/lines.ts";
+import { type BlockLines, isBlankLine, lineIndentOffset, tabWidthAt } from "../../block/lines.ts";
 import { BlockKind } from "../../constants/block.ts";
 import { Character } from "../../constants/character.ts";
 import { buildBlockChildren } from "../../fragment/block.ts";
@@ -30,7 +25,7 @@ function blockQuoteOffset(
     offset++;
   }
   else if (source.charCodeAt(offset) === Character.CharacterTabulation) {
-    prefixColumns += 4 - (physicalColumnAt(source, offset) % 4) - 1;
+    prefixColumns += tabWidthAt(source, offset) - 1;
     offset++;
   }
   return { offset, prefixColumns };
