@@ -72,13 +72,14 @@ export class BlockScanContext {
     source: string,
     lines: BlockLines,
     tokens: BlockTokenStream,
+    index = 0,
     visit?: (lineStart: number, lineEnd: number, tokenStart: number) => void,
     stopsBefore?: (start: number) => boolean,
     sequence?: RootSequence,
   ): void {
     const { starts, fallback } = this.#profile;
     const physicallyContiguous = lines.physicallyContiguous();
-    for (let index = 0; index < lines.length;) {
+    while (index < lines.length) {
       let start = lines.start(index);
       let lineEnd = lines.end(index);
       while (start === lineEnd) {
@@ -158,12 +159,13 @@ export class BlockScanContext {
     source: string,
     lines: BlockLines,
     tokens: BlockTokenStream,
+    firstLine = 0,
     tokenOffset = 0,
     stopsBefore?: (start: number) => boolean,
   ): BlockRecord[] {
     const records: BlockRecord[] = [];
     this.#lookaheadEnd = 0;
-    this.scanBlockLines(source, lines, tokens, (lineStart, lineEnd, tokenStart) => {
+    this.scanBlockLines(source, lines, tokens, firstLine, (lineStart, lineEnd, tokenStart) => {
       const end = lines.next(lineEnd - 1);
       records.push({
         start: lines.start(lineStart),
@@ -199,7 +201,7 @@ export class BlockScanner {
     lines.scan(source);
     try {
       const children: RootSequence = [];
-      this.#context.scanBlockLines(source, lines, this.tokens, void 0, void 0, children);
+      this.#context.scanBlockLines(source, lines, this.tokens, 0, void 0, void 0, children);
       const locator = lines.locator();
       const context = createBuildContext(source, this, profile, locator);
 
@@ -275,10 +277,9 @@ export class BlockScanner {
     // 2. Rescan from that boundary until the unchanged suffix starts at a shared root block boundary.
     const replacement = BlockScanner.#replacement ?? new BlockTokenStream();
     BlockScanner.#replacement = void 0;
-    const scanLines = scanLineStart === 0 ? lines : lines.view(scanLineStart);
     let oldRecordEnd = records.length;
     let candidate = affectedIndex;
-    const rescannedRecords = context.scanRecords(nextSource, scanLines, replacement, oldTokenStart, (start) => {
+    const rescannedRecords = context.scanRecords(nextSource, lines, replacement, scanLineStart, oldTokenStart, (start) => {
       if (start < changedSpan.end) {
         return false;
       }

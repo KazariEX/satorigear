@@ -309,7 +309,7 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
     }
     previousEnd = -1;
     itemSpread = false;
-    context.scanBlockLines(source, itemLines, tokens, visit);
+    context.scanBlockLines(source, itemLines, tokens, 0, visit);
     // Close positions exclude the terminal line ending; outer list scans retain it.
     const itemEnd = itemLines.length ? itemLines.end(itemLines.length - 1) : marker.end;
     // A frame's blank-separation summary is known only when its close is emitted.
