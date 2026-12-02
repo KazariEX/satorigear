@@ -522,18 +522,15 @@ export class BlockLines implements SourceLocator {
 /** Returns the first content offset after consuming up to three indent columns. */
 export function lineIndentOffset(source: string, lines: BlockLines, index: number): number {
   let offset = lines.start(index);
-  const limit = offset + 3 - lines.prefixColumns(index);
-  const end = lines.end(index);
-  while (offset < end && offset < limit && source.charCodeAt(offset) === Character.Space) {
+  const limit = Math.min(lines.end(index), offset + 4 - lines.prefixColumns(index));
+  while (offset < limit) {
+    const code = source.charCodeAt(offset);
+    if (code !== Character.Space) {
+      return code === Character.CharacterTabulation ? -1 : offset;
+    }
     offset++;
   }
-  if (offset > limit || offset === end) {
-    return -1;
-  }
-  const code = source.charCodeAt(offset);
-  return code === Character.Space || code === Character.CharacterTabulation
-    ? -1
-    : offset;
+  return -1;
 }
 
 export function isBlankLine(source: string, lines: BlockLines, index: number): boolean {
