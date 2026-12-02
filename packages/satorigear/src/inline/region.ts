@@ -16,7 +16,7 @@ class InlineRegion extends SourceView {
   tokenStart = 0;
   tokens: InlineTokenStream = emptyArray;
   rawTokens: InlineTokenStream = emptyArray;
-  dependencies: ReadonlySet<string> | typeof definitionAny | undefined;
+  dependencies: string | ReadonlySet<string> | typeof definitionAny | undefined;
 }
 
 function isDefinitionShared(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
@@ -33,7 +33,7 @@ function isDefinitionShared(left: ReadonlySet<string>, right: ReadonlySet<string
 class InlineRegionResolver implements DefinitionLookup {
   #profile: InlineProfile;
   #blockTokens: BlockTokenStream;
-  #dependencies?: Set<string> | typeof definitionAny;
+  #dependencies?: string | Set<string> | typeof definitionAny;
 
   constructor(profile: InlineProfile, blockTokens: BlockTokenStream) {
     this.#profile = profile;
@@ -41,9 +41,17 @@ class InlineRegionResolver implements DefinitionLookup {
   }
 
   hasDefinition(key: string): boolean {
-    if (this.#dependencies !== definitionAny) {
-      this.#dependencies ??= new Set();
-      this.#dependencies.add(key);
+    const dependencies = this.#dependencies;
+    if (dependencies === void 0) {
+      this.#dependencies = key;
+    }
+    else if (typeof dependencies === "string") {
+      if (dependencies !== key) {
+        this.#dependencies = new Set([dependencies, key]);
+      }
+    }
+    else if (dependencies !== definitionAny) {
+      dependencies.add(key);
     }
     return this.#blockTokens.hasDefinition(key);
   }
@@ -69,10 +77,15 @@ class InlineRegionResolver implements DefinitionLookup {
 
   updateDefinitions(region: InlineRegion, changes: ReadonlySet<string>): boolean {
     const dependencies = region.dependencies;
-    if (!dependencies || changes.size === 0) {
-      return false;
-    }
-    if (dependencies !== definitionAny && !isDefinitionShared(dependencies, changes)) {
+    if (
+      changes.size === 0 ||
+      dependencies === void 0 ||
+      dependencies !== definitionAny && !(
+        typeof dependencies === "string"
+          ? changes.has(dependencies)
+          : isDefinitionShared(dependencies, changes)
+      )
+    ) {
       return false;
     }
     this.#resolve(region, region.rawTokens);
