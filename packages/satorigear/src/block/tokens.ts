@@ -37,7 +37,7 @@ function copyMetadata(
 }
 
 export interface BlockTokenChange {
-  // Borrowed until reset() or the next replace(); contains exactly the keys whose membership changed.
+  // Keys whose membership changed in this replacement.
   definitionMembershipChanges: ReadonlySet<string>;
   newEnd: number;
   oldEnd: number;
@@ -51,7 +51,6 @@ export interface DefinitionLookup {
 
 export class BlockTokenStream implements DefinitionLookup {
   #definitionCounts: Map<string, number> | undefined;
-  #definitionMembershipChanges: Set<string> | undefined;
   #fieldLength = 0;
   #fields = new Int32Array();
   #metadata?: (BlockTokenMeta | undefined)[];
@@ -59,7 +58,6 @@ export class BlockTokenStream implements DefinitionLookup {
 
   reset(): void {
     this.#definitionCounts = void 0;
-    this.#definitionMembershipChanges?.clear();
     const metadata = this.#metadata;
     if (metadata) {
       const used = Math.min(metadata.length, this.length);
@@ -211,15 +209,23 @@ export class BlockTokenStream implements DefinitionLookup {
     const oldEnd = end - stableSuffixLength;
     const newEnd = start + replacementLength - stableSuffixLength;
     // Stable prefix and suffix keys matched above, so only the narrowed ranges can change membership.
-    this.#definitionMembershipChanges?.clear();
+    let membershipChanges: Set<string> | undefined;
     for (let index = oldStart; index < oldEnd; index++) {
-      this.#updateDefinitionCount(this.#metadata?.[index]?.definitionKey, -1, true);
+      const key = this.#metadata?.[index]?.definitionKey;
+      if (key !== void 0 && this.#updateDefinitionCount(key, -1)) {
+        membershipChanges ??= new Set();
+        membershipChanges.add(key);
+      }
     }
     for (let index = stablePrefixLength; index < replacementLength - stableSuffixLength; index++) {
-      this.#updateDefinitionCount(replacement.#metadata?.[index]?.definitionKey, 1, true);
+      const key = replacement.#metadata?.[index]?.definitionKey;
+      if (key !== void 0 && this.#updateDefinitionCount(key, 1) && !membershipChanges?.delete(key)) {
+        membershipChanges ??= new Set();
+        membershipChanges.add(key);
+      }
     }
     const change: BlockTokenChange = {
-      definitionMembershipChanges: this.#definitionMembershipChanges ?? emptySet,
+      definitionMembershipChanges: membershipChanges ?? emptySet,
       newEnd,
       oldEnd,
       oldStart,
@@ -342,17 +348,11 @@ export class BlockTokenStream implements DefinitionLookup {
   }
 
   addDefinition(key: string): void {
-    this.#updateDefinitionCount(key, 1, false);
+    this.#updateDefinitionCount(key, 1);
   }
 
-  #updateDefinitionCount(
-    key: string | undefined,
-    delta: number,
-    trackMembership: boolean,
-  ): void {
-    if (key === void 0) {
-      return;
-    }
+  /** Returns whether the key crossed the membership boundary. */
+  #updateDefinitionCount(key: string, delta: number): boolean {
     const counts = this.#definitionCounts ??= new Map();
     const previousCount = counts.get(key) ?? 0;
     const nextCount = previousCount + delta;
@@ -362,12 +362,7 @@ export class BlockTokenStream implements DefinitionLookup {
     else {
       counts.set(key, nextCount);
     }
-    if (trackMembership && (previousCount === 0 || nextCount === 0)) {
-      const changes = this.#definitionMembershipChanges ??= new Set();
-      if (!changes.delete(key)) {
-        changes.add(key);
-      }
-    }
+    return previousCount === 0 || nextCount === 0;
   }
 
   #ensureCapacity(length: number): void {
