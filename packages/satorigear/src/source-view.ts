@@ -1,4 +1,3 @@
-import { BlockKind } from "./constants/block.ts";
 import type { BlockTokenStream } from "./block/tokens.ts";
 
 export interface SourceLocation {
@@ -53,11 +52,7 @@ export class SourceView {
 
   reset(source: string, tokens: BlockTokenStream, tokenStart: number, nodeLength: number): void {
     const first = tokenStart + 1;
-    let count = nodeLength - 1;
-    // An inline frame can end with an empty chunk recorded as None.
-    if (count > 1 && tokens.kind(first + count - 1) === BlockKind.None) {
-      count--;
-    }
+    const count = nodeLength - 1;
     if (count === 1) {
       const start = tokens.start(first);
       this.mappings = start;
