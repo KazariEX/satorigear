@@ -153,15 +153,15 @@ class Latin1 {
 }
 
 class Index0 {
-  static scan(source: string, fields: Int32Array, sourceOffset: number): ScanningResult {
+  static scan(source: string, fields: Int32Array, sourceOffset: number, start = sourceOffset): ScanningResult {
     let field = 0;
-    let start = 0;
     let lf = source.indexOf("\n");
     let cr = source.indexOf("\r");
     const normalized = cr < 0;
     const limit = source.length;
+    const sourceEnd = sourceOffset + limit;
 
-    while (start < limit) {
+    while (start < sourceEnd) {
       let end = lf;
       let next = end + 1;
       if (cr !== -1 && (end < 0 || cr < end)) {
@@ -179,13 +179,14 @@ class Index0 {
         lf = source.indexOf("\n", next);
       }
       if (field >= fields.length) {
-        fields = growLineFields(fields, field + BlockLineField.Stride);
+        const capacity = Math.max(field / BlockLineField.Stride + 1, getLineCapacity(limit));
+        fields = growLineFields(fields, capacity * BlockLineField.Stride);
       }
-      fields[field | BlockLineField.Start] = sourceOffset + start;
+      fields[field | BlockLineField.Start] = start;
       fields[field | BlockLineField.End] = sourceOffset + end;
       fields[field | BlockLineField.Next] = sourceOffset + next;
       field += BlockLineField.Stride;
-      start = next;
+      start = sourceOffset + next;
     }
 
     return {
@@ -477,10 +478,16 @@ export class BlockLines implements SourceLocator {
     // Include the preceding line at an exact boundary so CR and LF can join across the edit.
     const prefixEnd = Math.max(0, this.indexAtOrAfter(damageStart) - 1);
     const restartOffset = prefixEnd === 0 ? 0 : this.start(prefixEnd);
-    // Isolate the rebuilt range so a trailing CR cannot consume an LF outside it.
-    const changedSource = nextSource.slice(restartOffset, newSuffixOffset);
-    const capacity = getLineCapacity(changedSource.length);
-    const changed = Index0.scan(changedSource, new Int32Array(capacity * BlockLineField.Stride), restartOffset);
+    // The existing row identifies a newline-free prefix. Include its old ending
+    // when the edit starts at a line boundary, so CRLF can still split or join.
+    const scanStart = Math.min(damageStart, this.end(prefixEnd));
+    const changedSource = nextSource.slice(scanStart, newSuffixOffset);
+    // Reuse the discarded rows. At EOF the scanner can also consume spare capacity.
+    // Index0 grows into independent storage before it would overwrite a retained row.
+    const firstField = prefixEnd * BlockLineField.Stride;
+    const suffixField = suffix < this.#length ? suffix * BlockLineField.Stride : void 0;
+    const available = this.#fields.subarray(firstField, suffixField);
+    const changed = Index0.scan(changedSource, available, scanStart, restartOffset);
     const nextSuffix = prefixEnd + changed.length;
     const length = nextSuffix + this.#length - suffix;
     const fields = this.#fields = growLineFields(this.#fields, length * BlockLineField.Stride);
@@ -491,10 +498,9 @@ export class BlockLines implements SourceLocator {
         this.#length * BlockLineField.Stride,
       );
     }
-    fields.set(
-      changed.fields.subarray(0, changed.length * BlockLineField.Stride),
-      prefixEnd * BlockLineField.Stride,
-    );
+    if (changed.fields !== available) {
+      fields.set(changed.fields.subarray(0, changed.length * BlockLineField.Stride), firstField);
+    }
     this.#length = length;
     this.#sourceLength = nextSource.length;
     this.#normalized &&= changed.normalized;
