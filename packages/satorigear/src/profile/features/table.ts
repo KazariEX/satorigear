@@ -12,12 +12,6 @@ import type { BlockTokenStream } from "../../block/tokens.ts";
 import type { BlockBuildContext } from "../../fragment/block.ts";
 import type { SyntaxFeature } from "../types.ts";
 
-const enum DelimiterSlot {
-  Start,
-  Alignment,
-  Stride,
-}
-
 function isEscapedPipe(source: string, contentOffset: number, pipe: number): boolean {
   let escapeStart = pipe;
   while (escapeStart > contentOffset && source.charCodeAt(escapeStart - 1) === Character.ReverseSolidus) {
@@ -54,7 +48,7 @@ function delimiterAt(
   lines: BlockLines,
   index: number,
   contentOffset: number,
-): number[] | undefined {
+): BlockKind[] | undefined {
   const first = source.charCodeAt(contentOffset);
   if (
     first !== Character.HyphenMinus &&
@@ -64,8 +58,7 @@ function delimiterAt(
     return;
   }
   const lineEnd = lines.end(index);
-  const delimiter: number[] = [];
-  let spanStart = contentOffset;
+  const alignments: BlockKind[] = [];
   let offset = first === Character.VerticalLine ? contentOffset + 1 : contentOffset;
   while (offset < lineEnd) {
     offset = trimLineWhitespaceStart(source, offset, lineEnd);
@@ -88,23 +81,19 @@ function delimiterAt(
       offset++;
     }
     offset = trimLineWhitespaceStart(source, offset, lineEnd);
-    let nextSpanStart = lineEnd;
     if (offset < lineEnd) {
       if (source.charCodeAt(offset) !== Character.VerticalLine) {
         return;
       }
-      nextSpanStart = offset;
       offset++;
     }
-    delimiter.push(
-      spanStart,
+    alignments.push(
       left
         ? right ? BlockKind.TableAlignCenter : BlockKind.TableAlignLeft
         : right ? BlockKind.TableAlignRight : BlockKind.TableAlignNone,
     );
-    spanStart = nextSpanStart;
   }
-  return delimiter.length > 0 ? delimiter : void 0;
+  return alignments.length ? alignments : void 0;
 }
 
 function emitTableCell(
@@ -244,10 +233,10 @@ export const feature: SyntaxFeature = {
         ) {
           return;
         }
-        const delimiter = delimiterAt(source, lines, delimiterLine, delimiterOffset);
+        const alignments = delimiterAt(source, lines, delimiterLine, delimiterOffset);
         if (
-          !delimiter ||
-          countHeaderCells(source, lines, start, contentOffset) !== delimiter.length / DelimiterSlot.Stride
+          !alignments ||
+          countHeaderCells(source, lines, start, contentOffset) !== alignments.length
         ) {
           return;
         }
@@ -263,12 +252,8 @@ export const feature: SyntaxFeature = {
           source.indexOf("|", contentOffset),
         );
         const delimiterEnd = lines.end(delimiterLine);
-        for (let cell = 0; cell < delimiter.length; cell += DelimiterSlot.Stride) {
-          tokens.push(
-            delimiter[cell + DelimiterSlot.Alignment],
-            delimiter[cell + DelimiterSlot.Start],
-            delimiter[cell + DelimiterSlot.Stride + DelimiterSlot.Start] ?? delimiterEnd,
-          );
+        for (const alignment of alignments) {
+          tokens.push(alignment, delimiterOffset, delimiterEnd);
         }
 
         let end = start + 2;
