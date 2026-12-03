@@ -125,9 +125,6 @@ interface TaskListMarker {
 }
 
 function taskListMarkerAt(source: string, start: number, end: number): TaskListMarker | undefined {
-  while (source.charCodeAt(start) === Character.Space) {
-    start++;
-  }
   if (source.charCodeAt(start++) !== Character.LeftSquareBracket) {
     return;
   }
@@ -304,7 +301,7 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
     itemSpread = false;
     context.scanBlockLines(source, itemLines, tokens, 0, visit);
     // Close positions exclude the terminal line ending; outer list scans retain it.
-    const itemEnd = itemLines.length ? itemLines.end(itemLines.length - 1) : marker.end;
+    const itemEnd = itemLines.end(itemLines.length - 1);
     // A frame's blank-separation summary is known only when its close is emitted.
     tokens.push(itemSpread ? BlockKind.ListItemSpreadClose : BlockKind.ListItemClose, itemEnd, itemEnd);
     listEnd = itemEnd;
