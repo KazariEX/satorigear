@@ -91,10 +91,7 @@ function scanAttributes(
   attributes?: Attributes,
   limit = source.length,
 ): number | undefined {
-  if (
-    source.charCodeAt(start) !== Character.LeftCurlyBracket ||
-    source.charCodeAt(start + 1) === Character.LeftCurlyBracket
-  ) {
+  if (source.charCodeAt(start) !== Character.LeftCurlyBracket) {
     return;
   }
   let offset = start + 1;
