@@ -216,7 +216,6 @@ export class BlockLines implements SourceLocator {
 
   /** Rebuilds the physical line index while retaining its backing store. */
   scan(source: string): void {
-    this.#locatorLine = 1;
     this.#sourceLength = source.length;
     const fields = growLineFields(this.#fields, getLineCapacity(source.length) * BlockLineField.Stride);
     const result = ScratchView.supports
