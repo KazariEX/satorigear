@@ -123,25 +123,12 @@ function slotOpeningAt(
   };
 }
 
-function blockOpeningAt(
+function componentHeaderAt(
   source: string,
-  lines: BlockLines,
-  index: number,
-  contentOffset: number,
-  allowShorthand: boolean,
+  offset: number,
+  lineEnd: number,
+  fenceSize: number,
 ): BlockOpening | undefined {
-  let offset = contentOffset;
-  while (source.charCodeAt(offset) === Character.Colon) {
-    offset++;
-  }
-  const fenceSize = offset - contentOffset;
-  if (fenceSize === 0 || !allowShorthand && fenceSize < 2) {
-    return;
-  }
-  const lineEnd = lines.end(index);
-  if (fenceSize >= 2) {
-    offset = trimLineWhitespaceStart(source, offset, lineEnd);
-  }
   const nameEnd = componentNameEnd(source, offset, true);
   if (nameEnd === void 0) {
     return;
@@ -172,6 +159,28 @@ function blockOpeningAt(
   };
 }
 
+function blockOpeningAt(
+  source: string,
+  lines: BlockLines,
+  index: number,
+  contentOffset: number,
+  allowShorthand: boolean,
+): BlockOpening | undefined {
+  let offset = contentOffset;
+  while (source.charCodeAt(offset) === Character.Colon) {
+    offset++;
+  }
+  const fenceSize = offset - contentOffset;
+  if (fenceSize === 0 || (!allowShorthand && fenceSize < 2)) {
+    return;
+  }
+  const lineEnd = lines.end(index);
+  if (fenceSize >= 2) {
+    offset = trimLineWhitespaceStart(source, offset, lineEnd);
+  }
+  return componentHeaderAt(source, offset, lineEnd, fenceSize);
+}
+
 function blockClose(
   source: string,
   lines: BlockLines,
@@ -194,19 +203,18 @@ function blockClose(
     while (source.charCodeAt(markerEnd) === Character.Colon) {
       markerEnd++;
     }
-    if (
-      markerEnd - contentOffset === opening.fenceSize &&
-      trimLineWhitespaceStart(source, markerEnd, lines.end(index)) === lines.end(index)
-    ) {
+    if (markerEnd - contentOffset !== opening.fenceSize) {
+      continue;
+    }
+    const lineEnd = lines.end(index);
+    const nameStart = trimLineWhitespaceStart(source, markerEnd, lineEnd);
+    if (nameStart === lineEnd) {
       if (depth === 0) {
         return { index, offset: contentOffset };
       }
       depth--;
-      continue;
     }
-    if (
-      blockOpeningAt(source, lines, index, contentOffset, false)?.fenceSize === opening.fenceSize
-    ) {
+    else if (componentHeaderAt(source, nameStart, lineEnd, opening.fenceSize)) {
       depth++;
     }
   }
