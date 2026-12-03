@@ -45,6 +45,9 @@ export class BlockScanContext {
   }
 
   endsWithParagraphLeaf(source: string, lines: BlockLines, index: number): boolean {
+    if (lines.lazy(index)) {
+      return true;
+    }
     let contentLines = lines;
     let contentIndex = index;
     while (true) {

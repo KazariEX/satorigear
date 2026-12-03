@@ -432,14 +432,10 @@ export class BlockLines implements SourceLocator {
       return consumed <= 3 ? offset : IndentedLine.Indented;
     }
     if (trimLineWhitespaceStart(source, offset, end) < end) {
-      this.push(offset, end, lines.next(index), consumed - columns, lines.lazy(index));
+      this.push(offset, end, lines.next(index), consumed - columns, false);
       return IndentedLine.Appended;
     }
     return IndentedLine.Blank;
-  }
-
-  pushLazy(lines: BlockLines, index: number): void {
-    this.pushFrom(lines, index, void 0, void 0, true);
   }
 
   pop(): void {

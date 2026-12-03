@@ -85,4 +85,32 @@ describe("blockquote", () => {
       children: [child],
     });
   });
+
+  it("keeps lazy continuation lines inside nested containers", () => {
+    for (const source of [">* x\n    >\nf\n", ">* x\n    >\n>f\n"]) {
+      expect(parser.parse(source).children[0]).toMatchObject({
+        type: "blockquote",
+        children: [{
+          type: "list",
+          children: [{
+            type: "listItem",
+            children: [{ type: "paragraph", children: [{ type: "text", value: "x\n>\nf" }] }],
+          }],
+        }],
+      });
+    }
+    expect(parser.parse("> * > a\n    > b\n").children[0]).toMatchObject({
+      type: "blockquote",
+      children: [{
+        type: "list",
+        children: [{
+          type: "listItem",
+          children: [{
+            type: "blockquote",
+            children: [{ type: "paragraph", children: [{ type: "text", value: "a\n> b" }] }],
+          }],
+        }],
+      }],
+    });
+  });
 });

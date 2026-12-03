@@ -70,23 +70,25 @@ export const feature: SyntaxFeature = {
           let index = start + 1;
           let lazyParagraph: boolean | undefined;
           for (; index < lines.length; index++) {
-            const markerOffset = lineIndentOffset(source, lines, index);
-            const marker = blockQuoteOffset(source, markerOffset);
-            if (marker) {
-              quoteLines.pushFrom(lines, index, marker.offset, marker.prefixColumns);
-              lazyParagraph = void 0;
-              continue;
-            }
-            lazyParagraph ??= context.endsWithParagraphLeaf(source, quoteLines, quoteLines.length - 1);
-            // A recognized content offset already proves that the line is nonblank.
-            if (
-              !lazyParagraph ||
+            if (!lines.lazy(index)) {
+              const markerOffset = lineIndentOffset(source, lines, index);
+              const marker = blockQuoteOffset(source, markerOffset);
+              if (marker) {
+                quoteLines.pushFrom(lines, index, marker.offset, marker.prefixColumns);
+                lazyParagraph = void 0;
+                continue;
+              }
+              lazyParagraph ??= context.endsWithParagraphLeaf(source, quoteLines, quoteLines.length - 1);
+              // A recognized content offset already proves that the line is nonblank.
+              if (
+                !lazyParagraph ||
               markerOffset < 0 && isBlankLine(source, lines, index) ||
-              !lines.lazy(index) && context.startsInterruptingBlock(source, lines, index, markerOffset)
-            ) {
-              break;
+              context.startsInterruptingBlock(source, lines, index, markerOffset)
+              ) {
+                break;
+              }
             }
-            quoteLines.pushLazy(lines, index);
+            quoteLines.pushFrom(lines, index, void 0, void 0, true);
           }
           tokens.push(BlockKind.BlockQuoteOpen, contentOffset, contentOffset + 1);
           context.scanBlockLines(source, quoteLines, tokens);

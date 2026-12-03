@@ -128,29 +128,24 @@ export const feature: SyntaxFeature = {
           const definitionLines = lines.child(start, bodyStart, 0);
           let index = start + 1;
           let lazyParagraph: boolean | undefined;
-          while (index < lines.length) {
-            const line = definitionLines.pushAfterColumns(source, lines, index, 4);
-            if (line === IndentedLine.Blank) {
-              definitionLines.pushFrom(lines, index);
-              lazyParagraph = false;
-              index++;
-              continue;
+          for (; index < lines.length; index++) {
+            if (!lines.lazy(index)) {
+              const line = definitionLines.pushAfterColumns(source, lines, index, 4);
+              if (line === IndentedLine.Blank) {
+                definitionLines.pushFrom(lines, index);
+                lazyParagraph = false;
+                continue;
+              }
+              if (line === IndentedLine.Appended) {
+                lazyParagraph = void 0;
+                continue;
+              }
+              lazyParagraph ??= context.endsWithParagraphLeaf(source, definitionLines, definitionLines.length - 1);
+              if (!lazyParagraph || context.startsInterruptingBlock(source, lines, index, line)) {
+                break;
+              }
             }
-            if (line === IndentedLine.Appended) {
-              lazyParagraph = void 0;
-              index++;
-              continue;
-            }
-            lazyParagraph ??= context.endsWithParagraphLeaf(source, definitionLines, definitionLines.length - 1);
-            if (
-              !lazyParagraph ||
-              !lines.lazy(index) &&
-              context.startsInterruptingBlock(source, lines, index, line)
-            ) {
-              break;
-            }
-            definitionLines.pushLazy(lines, index);
-            index++;
+            definitionLines.pushFrom(lines, index, void 0, void 0, true);
           }
           while (
             definitionLines.length > 0 &&

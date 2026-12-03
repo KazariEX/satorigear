@@ -38,6 +38,21 @@ describe("list", () => {
     });
   });
 
+  it("does not split a lazy continuation line into a sibling list item", () => {
+    expect(parser.parse("> 1. a\n2. b\n").children[0]).toMatchObject({
+      type: "blockquote",
+      children: [{
+        type: "list",
+        ordered: true,
+        start: 1,
+        children: [{
+          type: "listItem",
+          children: [{ type: "paragraph", children: [{ type: "text", value: "a\n2. b" }] }],
+        }],
+      }],
+    });
+  });
+
   it.each(["\n", "\r", "\r\n"])("detects list spread across %j line endings", (ending) => {
     expect(parser.parse(`- first${ending}${ending}- second${ending}`).children[0]).toMatchObject({
       type: "list",

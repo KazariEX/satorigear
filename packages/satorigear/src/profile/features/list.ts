@@ -263,49 +263,48 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
     // Probe the paragraph leaf only when an underindented line needs lazy continuation.
     let paragraphLeaf = hasContent ? ParagraphLeafState.Unknown : ParagraphLeafState.No;
     index++;
-    while (index < lines.length) {
-      const line = itemLines.pushAfterColumns(source, lines, index, marker.contentIndent);
-      if (line === IndentedLine.Blank) {
-        if (!hasContent) {
+    for (; index < lines.length; index++) {
+      if (!lines.lazy(index)) {
+        const line = itemLines.pushAfterColumns(source, lines, index, marker.contentIndent);
+        if (line === IndentedLine.Blank) {
+          if (!hasContent) {
+            trailingBlank = true;
+            index++;
+            sibling = index < lines.length
+              ? listMarkerAt(source, lines, index, lineIndentOffset(source, lines, index))
+              : void 0;
+            break;
+          }
+          itemLines.pushFrom(lines, index);
           trailingBlank = true;
-          index++;
-          sibling = index < lines.length
-            ? listMarkerAt(source, lines, index, lineIndentOffset(source, lines, index))
-            : void 0;
+          paragraphLeaf = ParagraphLeafState.No;
+          continue;
+        }
+        if (line === IndentedLine.Appended) {
+          trailingBlank = false;
+          hasContent = true;
+          paragraphLeaf = ParagraphLeafState.Unknown;
+          continue;
+        }
+        // Only underindented content reaches here, so any marker starts a sibling item.
+        const candidate = listMarkerAt(source, lines, index, line);
+        if (candidate) {
+          sibling = candidate;
           break;
         }
-        itemLines.pushFrom(lines, index);
-        trailingBlank = true;
-        paragraphLeaf = ParagraphLeafState.No;
-        index++;
-        continue;
+        if (paragraphLeaf === ParagraphLeafState.Unknown) {
+          paragraphLeaf = context.endsWithParagraphLeaf(source, itemLines, itemLines.length - 1)
+            ? ParagraphLeafState.Yes
+            : ParagraphLeafState.No;
+        }
+        if (
+          paragraphLeaf === ParagraphLeafState.No ||
+          context.startsInterruptingBlock(source, lines, index, line)
+        ) {
+          break;
+        }
       }
-      if (line === IndentedLine.Appended) {
-        trailingBlank = false;
-        hasContent = true;
-        paragraphLeaf = ParagraphLeafState.Unknown;
-        index++;
-        continue;
-      }
-      // Only underindented content reaches here, so any marker starts a sibling item.
-      const candidate = listMarkerAt(source, lines, index, line);
-      if (candidate) {
-        sibling = candidate;
-        break;
-      }
-      if (paragraphLeaf === ParagraphLeafState.Unknown) {
-        paragraphLeaf = context.endsWithParagraphLeaf(source, itemLines, itemLines.length - 1)
-          ? ParagraphLeafState.Yes
-          : ParagraphLeafState.No;
-      }
-      if (
-        paragraphLeaf === ParagraphLeafState.No ||
-        context.startsInterruptingBlock(source, lines, index, line)
-      ) {
-        break;
-      }
-      itemLines.pushLazy(lines, index);
-      index++;
+      itemLines.pushFrom(lines, index, void 0, void 0, true);
     }
     previousEnd = -1;
     itemSpread = false;
