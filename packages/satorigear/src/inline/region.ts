@@ -144,12 +144,9 @@ export class InlineRegionState {
     let displacedIndex = 0;
     shiftTail(regionsByBlock, oldRecordEnd, newRecordEnd);
 
-    // 2. Rebuild region lists directly from tokens. Prefix regions reuse by block position;
-    // displaced regions reuse only when their opening token survived token replacement.
-    for (let blockIndex = stableBlockCount; blockIndex < newRecordEnd; blockIndex++) {
-      const previousRegions = blockIndex < oldRecordStart
-        ? regionsByBlock[blockIndex]
-        : void 0;
+    // 2. Rebuild region lists for blocks overlapping token replacement; token-equivalent
+    // prefix blocks already retain valid regions, while displaced regions reuse by opening token.
+    for (let blockIndex = oldRecordStart; blockIndex < newRecordEnd; blockIndex++) {
       const tokenStart = structure.records[blockIndex].tokenStart;
       const blockLength = tokens.nodeLength(tokenStart);
       if (blockLength === 1) {
@@ -163,9 +160,8 @@ export class InlineRegionState {
         if (nodeLength <= 1 || tokens.kind(token + 1) !== BlockKind.InlineChunk) {
           continue;
         }
-        const regionIndex = regions?.length ?? 0;
-        let candidate = previousRegions?.[regionIndex];
-        if (!candidate && tokenChange && blockIndex >= oldRecordStart) {
+        let candidate: InlineRegion | undefined;
+        if (tokenChange) {
           const previousTokenStart = token < tokenChange.oldStart
             ? token
             : token >= tokenChange.newEnd
@@ -196,9 +192,6 @@ export class InlineRegionState {
         );
         token += nodeLength - 1;
       }
-
-      // Token-equivalent records before the narrowed damage can reuse region caches,
-      // but the scanner's rebuilt interval still requires corresponding tree rebuilds.
       regionsByBlock[blockIndex] = regions ?? emptyArray;
     }
 
@@ -215,7 +208,7 @@ export class InlineRegionState {
     // 4. Propagate changed definition visibility to retained blocks outside the rebuilt range.
     // Regions track consulted labels, so unrelated definitions preserve block identity.
     if (definitionMembershipChanges.size > 0) {
-      const refreshDefinitions = (start: number, end: number): void => {
+      const refreshDefinitions = (start: number, end: number, recordInvalidated: boolean): void => {
         for (let index = start; index < end; index++) {
           const regions = regionsByBlock[index];
           let changed = false;
@@ -224,13 +217,15 @@ export class InlineRegionState {
               changed = true;
             }
           }
-          if (changed) {
-            (invalidatedBlocks ??= []).push(index);
+          if (changed && recordInvalidated) {
+            invalidatedBlocks ??= [];
+            invalidatedBlocks.push(index);
           }
         }
       };
-      refreshDefinitions(0, stableBlockCount);
-      refreshDefinitions(newRecordEnd, regionsByBlock.length);
+      refreshDefinitions(0, stableBlockCount, true);
+      refreshDefinitions(stableBlockCount, oldRecordStart, false);
+      refreshDefinitions(newRecordEnd, regionsByBlock.length, true);
     }
 
     return invalidatedBlocks ?? emptyArray;
