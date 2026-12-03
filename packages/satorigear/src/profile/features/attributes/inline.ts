@@ -94,11 +94,7 @@ export const inlineScans: InlineFeature["scans"] = [
           : 0,
       );
 
-      let next = end;
-      while (isSpaceTabOrLineEnding(source.charCodeAt(next))) {
-        next++;
-      }
-      if (next === source.length) {
+      if (!hasVisibleText(source, end, source.length)) {
         for (let index = inlineTokenCount(tokens) - 1; index >= 0; index--) {
           const kind = inlineTokenKind(tokens, index);
           if (
