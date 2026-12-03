@@ -157,7 +157,7 @@ function logicalFenceContent(
   indent: number,
   normalizeEndings: boolean,
 ): string {
-  // A final empty projected row without an ending contributes no body line.
+  // After stripping container prefixes, an empty final line without a line ending adds no fence content.
   if (!closed && last > start && lines.start(last) === lines.next(last) && !lines.prefixColumns(last)) {
     last--;
   }

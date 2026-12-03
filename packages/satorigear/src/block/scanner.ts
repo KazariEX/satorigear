@@ -24,7 +24,7 @@ export interface SourceChange {
   offsetDelta: number;
 }
 
-// Scanner-owned top-level records combine source and token geometry.
+// Each top-level block records its source span and first token index.
 export interface BlockRecord extends SourceSpan {
   // Each block carries forward the furthest offset it or any earlier block may depend on,
   // so these ends never decrease and binary search can find the first block an edit may affect.
@@ -181,7 +181,7 @@ export class BlockScanContext {
   }
 }
 
-// Projection and inline resolution borrow only the scanner's indexed semantic view.
+// Node builders and inline resolvers use scan results without starting another block scan.
 export type BlockStructure = Pick<BlockScanner, "builds" | "records" | "tokens">;
 
 export class BlockScanner {

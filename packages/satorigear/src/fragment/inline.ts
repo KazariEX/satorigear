@@ -174,7 +174,7 @@ function appendTextRange(context: InlineBuildContext, output: InlineOutput, trim
     };
     const decorate = context.profile.builders[kind] as InlineTokenDecorator;
     if (decorate(index, sourceSpan, context, output)) {
-      // Applied decorators may mutate the exposed child list, so refresh the cached projection.
+      // A decorator can change the last child. Continue appending text only if that child is a text node.
       const previous = output.children.at(-1);
       output.pendingText = previous?.type === "text" ? previous as Text : void 0;
       output.end = childEnd;

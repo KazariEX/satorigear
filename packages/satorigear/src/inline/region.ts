@@ -118,7 +118,7 @@ export class InlineRegionState {
   }
 
   update(source: string, change?: BlockScanChange): readonly number[] {
-    // 1. Retain the scanner-stable prefix and collect displaced regions for correspondence.
+    // 1. Collect regions from the old blocks before replacing their slots.
     const structure = this.#structure;
     const tokens = structure.tokens;
     const regionsByBlock = this.#regionsByBlock;
@@ -139,8 +139,7 @@ export class InlineRegionState {
       }
     }
 
-    // Token replacement already proves source-order correspondence outside its damage window,
-    // so one forward cursor can reuse regions whose opening token survived the edit.
+    // Old and new regions are both in source order. Match them by the old index of each surviving opening token.
     let displacedIndex = 0;
     shiftTail(regionsByBlock, oldRecordEnd, newRecordEnd);
 
@@ -195,7 +194,7 @@ export class InlineRegionState {
       regionsByBlock[blockIndex] = regions ?? emptyArray;
     }
 
-    // 3. Shift the retained suffix only after displaced-region correspondence is complete.
+    // 3. Update token indexes and source offsets for regions after the replaced blocks.
     if (offsetDelta !== 0 || suffixTokenDelta !== 0) {
       for (let index = newRecordEnd; index < regionsByBlock.length; index++) {
         for (const region of regionsByBlock[index]) {
@@ -232,7 +231,7 @@ export class InlineRegionState {
   }
 }
 
-// Block building follows source order, so projection needs only one forward cursor.
+// Block builders request inline regions in source order, so each match advances to the next region.
 export class InlineRegionCursor {
   #index = 0;
   #regions: readonly ResolvedInlineRegion[] = emptyArray;

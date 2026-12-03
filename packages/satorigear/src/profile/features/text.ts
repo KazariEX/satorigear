@@ -25,7 +25,7 @@ export const feature: SyntaxFeature = {
         scan(source, start, tokens) {
           const next = source.charCodeAt(start + 1);
           if (next === Character.LineFeed || next === Character.CarriageReturn) {
-            // The break absorbs its line ending, so projection spans one token.
+            // One hard-break token covers the backslash, the line ending, and any following spaces.
             const offset = findLineEndingEnd(source, start + 1);
             appendInlineToken(tokens, InlineKind.HardBreak, start, offset);
             return offset;

@@ -138,12 +138,10 @@ export class DocumentImpl implements Document {
     const newRebuildEnd = change?.newRecordEnd ?? records.length;
     const suffixOffsetDelta = change?.offsetDelta ?? 0;
 
-    // 1. Align materialized children with the scanner's record replacement by moving the
-    // retained suffix once; rebuilt nodes fill the replacement slots below.
+    // 1. Move the retained root children to their new indexes before filling the rebuilt range.
     shiftTail(children, oldRebuildEnd, newRebuildEnd);
 
-    // 2. Rebuild sparse definition invalidations before the continuous scanner damage range,
-    // then replace every child within that range.
+    // 2. Rebuild earlier children affected by definition changes, then every child in the rescanned range.
     let invalidatedIndex = 0;
     while (
       invalidatedIndex < invalidatedBlocks.length &&

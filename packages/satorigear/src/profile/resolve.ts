@@ -301,7 +301,7 @@ export function createInlineResolver(
         break;
       }
       if (!resource) {
-        // The opener and any closer remain literal. The tokens between them are semantic.
+        // Keep the brackets as literal text. The inline tokens between them are already resolved.
         literalBrackets += close < end ? 2 : 1;
         start = close < end ? close + 1 : end;
         continue;

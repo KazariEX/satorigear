@@ -1,4 +1,4 @@
-// Projection roles occupy the high bits so resolved tokens carry their build path.
+// The high bits distinguish raw markers, text, leaves, pairs, and decorators.
 export const enum InlineRole {
   Raw,
   Text = 1 << 6,
@@ -10,7 +10,7 @@ export const enum InlineRole {
 export const enum InlineKind {
   None,
 
-  // Raw candidates become source gaps unless resolution gives them semantic meaning.
+  // Unmatched markers are read back from the source as literal text.
   AsteriskRun,
   UnderscoreRun,
   TildeRun,

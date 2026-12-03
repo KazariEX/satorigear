@@ -6,7 +6,7 @@ import type { BlockLines } from "./lines.ts";
 import type { BlockScanContext } from "./scanner.ts";
 import type { BlockTokenStream } from "./tokens.ts";
 
-// Completed leaves have no children whose positions or references still need projection.
+// A block rule can return a leaf node with source offsets for its final position.
 export interface DirectNode extends SourceSpan {
   node: Exclude<TopLevelContent, { children: unknown }>;
   nextLine: number;
@@ -38,7 +38,7 @@ type BlockUnwrap = (
 
 export interface BlockStartRegistration {
   codes: readonly number[];
-  // A container owns the inverse view needed to test its lazy paragraph continuation.
+  // Strip this container's prefix to check whether its content can continue a paragraph.
   unwrap?: BlockUnwrap;
   interrupt?: BlockInterrupt;
   start: BlockStart;
