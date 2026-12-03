@@ -55,6 +55,16 @@ describe("reference", () => {
     ]);
   });
 
+  it("excludes blockquote prefixes from a multiline definition label", () => {
+    const source = "> [First\r\n> Second]: /url\r\n\r\n[first second]";
+    const tree = parser.parse(source);
+    expect(tree.children).toMatchObject([
+      { type: "blockquote", children: [{ type: "definition", label: "First\r\nSecond", identifier: "first second" }] },
+      { type: "paragraph", children: [{ type: "linkReference", identifier: "first second" }] },
+    ]);
+    expect(parser.createDocument(source).tree).toEqual(tree);
+  });
+
   it("reads continuation lines in definition titles", () => {
     expect(parser.parse("[x]: u \"first\r\n    &amp; second\"").children[0]).toMatchObject({
       type: "definition",

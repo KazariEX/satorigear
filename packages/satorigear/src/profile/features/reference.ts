@@ -38,11 +38,12 @@ function scanMultilineLabel(
   context: BlockScanContext,
 ): LabelMatch | undefined {
   let lineIndex = startIndex;
-  let label = "";
+  let lineStart = labelStart;
+  let remaining = maximumLabelUnits;
 
   while (true) {
     const lineEnd = lines.end(lineIndex);
-    const limit = Math.min(lineEnd, labelStart + maximumLabelUnits - label.length + 1);
+    const limit = Math.min(lineEnd, lineStart + remaining + 1);
     while (offset < limit) {
       const code = source.charCodeAt(offset);
       if (code === Character.ReverseSolidus && offset + 1 < lineEnd) {
@@ -55,7 +56,7 @@ function scanMultilineLabel(
       if (code === Character.RightSquareBracket) {
         if (source.charCodeAt(offset + 1) === Character.Colon) {
           return {
-            label: label + source.slice(labelStart, offset),
+            label: sliceLines(source, lines, startIndex, labelStart, lineIndex, offset),
             lineIndex,
             offset: offset + 2,
           };
@@ -66,17 +67,17 @@ function scanMultilineLabel(
     }
     const nextLine = lineIndex + 1;
     context.retainLookahead(nextLine < lines.length ? lines.end(nextLine) : lines.next(lineIndex));
+    remaining -= lines.next(lineIndex) - lineStart;
     if (
-      label.length + lines.next(lineIndex) - labelStart > maximumLabelUnits ||
+      remaining < 0 ||
       nextLine >= lines.length ||
       isBlankLine(source, lines, nextLine)
     ) {
       return;
     }
-    label += source.slice(labelStart, lines.next(lineIndex));
     lineIndex = nextLine;
     offset = lines.start(lineIndex);
-    labelStart = offset;
+    lineStart = offset;
   }
 }
 
@@ -127,16 +128,16 @@ function scanBalancedDestination(source: string, start: number, offset: number, 
   return offset > start && depth === 0 ? offset : -1;
 }
 
-function titleText(source: string, lines: BlockLines, first: number, start: number, last: number, end: number): string {
+function sliceLines(source: string, lines: BlockLines, first: number, start: number, last: number, end: number): string {
   if (first === last || lines.physicallyContiguous()) {
     return source.slice(start, end);
   }
-  let title = "";
+  let text = "";
   for (let line = first; line < last; line++) {
-    title += source.slice(start, lines.next(line));
+    text += source.slice(start, lines.next(line));
     start = lines.start(line + 1);
   }
-  return title + source.slice(start, end);
+  return text + source.slice(start, end);
 }
 
 function scanTitle(
@@ -162,7 +163,7 @@ function scanTitle(
       if (code === closer) {
         if (trimLineWhitespaceStart(source, offset + 1, lineEnd) === lineEnd) {
           return {
-            title: titleText(source, lines, firstLine, titleStart, lineIndex, offset),
+            title: sliceLines(source, lines, firstLine, titleStart, lineIndex, offset),
             endLine: lineIndex + 1,
           };
         }
