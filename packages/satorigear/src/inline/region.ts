@@ -93,12 +93,18 @@ class InlineRegionResolver implements DefinitionLookup {
   }
 
   #resolve(region: InlineRegion, rawTokens: InlineTokenStream): void {
-    this.#dependencies = void 0;
-    region.tokens = rawTokens.length
-      ? this.#profile.resolve(region.text, rawTokens, this)
-      : rawTokens;
-    region.dependencies = this.#dependencies;
-    region.rawTokens = this.#dependencies ? rawTokens : emptyArray;
+    try {
+      region.tokens = rawTokens.length
+        ? this.#profile.resolve(region.text, rawTokens, this)
+        : rawTokens;
+      region.dependencies = this.#dependencies;
+      region.rawTokens = this.#dependencies ? rawTokens : emptyArray;
+    }
+    finally {
+      // The region keeps its labels. Drop the resolver's reference now so deleting
+      // the region can free those labels even if this method is never called again.
+      this.#dependencies = void 0;
+    }
   }
 }
 
