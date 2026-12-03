@@ -40,11 +40,7 @@ export const feature: SyntaxFeature = {
             appendInlineToken(tokens, InlineKind.Escape, start, end);
             return end;
           }
-          return start + (
-            next === Character.Space || next === Character.CharacterTabulation
-              ? 2
-              : 1
-          );
+          return start + 1;
         },
       },
     ],
