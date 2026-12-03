@@ -58,14 +58,7 @@ export function decodeReference(source: string, start: number, end: number): str
   return String.fromCodePoint(point);
 }
 
-/**
- * Fast replacement of [`micromark-util-decode-string`](
- *   https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-string
- * ).
- */
-export function decodeString(source: string): string {
-  let ampersand = source.indexOf("&");
-  let backslash = source.indexOf("\\");
+function decodeFrom(source: string, ampersand: number, backslash: number): string {
   let copied: number | undefined;
   let result = "";
   while (ampersand >= 0 || backslash >= 0) {
@@ -99,4 +92,20 @@ export function decodeString(source: string): string {
     }
   }
   return copied ? result + source.slice(copied) : source;
+}
+
+export function decodeEntities(source: string): string {
+  const ampersand = source.indexOf("&");
+  return ampersand < 0 ? source : decodeFrom(source, ampersand, -1);
+}
+
+/**
+ * Fast replacement of [`micromark-util-decode-string`](
+ *   https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-string
+ * ).
+ */
+export function decodeString(source: string): string {
+  const ampersand = source.indexOf("&");
+  const backslash = source.indexOf("\\");
+  return ampersand < 0 && backslash < 0 ? source : decodeFrom(source, ampersand, backslash);
 }

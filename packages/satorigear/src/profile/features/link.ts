@@ -1,7 +1,7 @@
 import type { PhrasingContent } from "mdast";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
-import { decodeString } from "../../inline/decode.ts";
+import { decodeEntities, decodeString } from "../../inline/decode.ts";
 import { findPatternEnd } from "../../inline/tokenizer.ts";
 import {
   appendInlineToken,
@@ -77,7 +77,7 @@ function linkDestinationEnd(source: string, start: number, end: number): number 
 const titleLineEnding = /[\r\n]/;
 const titleIndent = /(?<=[\r\n])[ \t]+/g;
 const titleTail = /(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^)\\]|\\.)*\))[ \t\r\n]*/sy;
-const destinationTail = /[^<\\()\t\n\r ]*\)?/y;
+const destinationBoundary = /.*?[<\\()\t\n\r ]/sy;
 
 export function decodeLinkTitle(source: string): string {
   return decodeString(titleLineEnding.test(source) ? source.replace(titleIndent, "") : source);
@@ -101,13 +101,16 @@ function scanLinkTail(source: string, start: number, tokens: number[]): number {
     return -1;
   }
   const contentStart = start + 2;
-  // An ordinary destination consumes its closing parenthesis in the same match.
-  destinationTail.lastIndex = contentStart;
-  destinationTail.test(source);
-  const prefixEnd = destinationTail.lastIndex;
-  if (source.charCodeAt(prefixEnd - 1) === Character.RightParenthesis) {
-    appendInlineToken(tokens, InlineKind.LinkTail, start, prefixEnd);
-    return prefixEnd;
+  // Stop at the first delimiter, including CR, LF or the opening parenthesis of a later probe.
+  destinationBoundary.lastIndex = contentStart;
+  if (!destinationBoundary.test(source)) {
+    return -1;
+  }
+  const prefixEnd = destinationBoundary.lastIndex - 1;
+  if (source.charCodeAt(prefixEnd) === Character.RightParenthesis) {
+    const end = prefixEnd + 1;
+    appendInlineToken(tokens, InlineKind.LinkTail, start, end);
+    return end;
   }
   let offset = skipWhitespace(source, contentStart);
   let destinationEnd = offset;
@@ -207,7 +210,9 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
           title = decodeLinkTitle(source.slice(titleStart + 1, titleEnd - 1));
         }
       }
-      const url = decodeString(source.slice(start, destinationEnd));
+      // The ordinary destination pattern already excludes backslashes.
+      const destination = source.slice(start, destinationEnd);
+      const url = resourceEnd ? decodeString(destination) : decodeEntities(destination);
 
       return isImage
         ? {

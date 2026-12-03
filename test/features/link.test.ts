@@ -31,6 +31,20 @@ describe("link", () => {
     }
   });
 
+  it("decodes references and preserves escaped ampersands in link destinations", () => {
+    const source = "[a](x&amp;y\u2028z) ![b](x\\&amp;y) [c](<x&amp;y>) [d](unfinished";
+    expect(parser.parse(source).children[0]).toMatchObject({
+      children: [
+        { type: "link", url: "x&y\u2028z" },
+        { type: "text", value: " " },
+        { type: "image", url: "x&amp;y" },
+        { type: "text", value: " " },
+        { type: "link", url: "x&y" },
+        { type: "text", value: " [d](unfinished" },
+      ],
+    });
+  });
+
   it("reads continuation lines in resource link titles", () => {
     const cases: readonly [string, Record<string, unknown>][] = [
       [
