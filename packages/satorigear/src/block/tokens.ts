@@ -81,14 +81,6 @@ export class BlockTokenStream implements DefinitionLookup {
     return this.#fieldLength / BlockTokenField.Stride;
   }
 
-  hasDefinition(key: string): boolean {
-    return this.#definitionCounts?.has(key) === true;
-  }
-
-  hasDefinitions(): boolean {
-    return !!this.#definitionCounts?.size;
-  }
-
   /** Appends a token and derives its structural role from its kind. */
   push(kind: BlockKind, start: number, end: number, meta?: BlockTokenMeta): void {
     const field = this.#fieldLength;
@@ -159,10 +151,6 @@ export class BlockTokenStream implements DefinitionLookup {
     }
   }
 
-  nodeLength(index: number): number {
-    return this.#fields[index * BlockTokenField.Stride | BlockTokenField.Length];
-  }
-
   replace(
     start: number,
     end: number,
@@ -231,9 +219,17 @@ export class BlockTokenStream implements DefinitionLookup {
       oldStart,
     };
 
-    // 2. Replace packed fields in place. A size-changing middle edit shifts the suffix,
-    // growing the dense backing store only when its retained capacity is insufficient.
-    const fieldStart = start * BlockTokenField.Stride;
+    // 2. Replace packed fields in place, keeping prefix tokens strictly before the edit intact
+    // so retained subtrees and token metadata keep sharing the same DirectNode instances.
+    let preservedPrefix = 0;
+    while (
+      preservedPrefix < stablePrefixLength &&
+      this.nodeLength(start + preservedPrefix) === replacement.nodeLength(preservedPrefix) &&
+      this.end(start + preservedPrefix) < damageStart
+    ) {
+      preservedPrefix++;
+    }
+    const writeStart = start + preservedPrefix;
     const indexDelta = replacementLength - replacedLength;
     const newSuffixStart = start + replacementLength;
     const fieldLength = this.#fieldLength + indexDelta * BlockTokenField.Stride;
@@ -241,26 +237,29 @@ export class BlockTokenStream implements DefinitionLookup {
     if (indexDelta !== 0 && end < previousLength) {
       this.#fields.copyWithin(newSuffixStart * BlockTokenField.Stride, end * BlockTokenField.Stride, this.#fieldLength);
     }
-    this.#fields.set(replacement.#fields.subarray(0, replacement.#fieldLength), fieldStart);
+    this.#fields.set(
+      replacement.#fields.subarray(preservedPrefix * BlockTokenField.Stride, replacement.#fieldLength),
+      writeStart * BlockTokenField.Stride,
+    );
     this.#fieldLength = fieldLength;
 
     // 3. Preserve metadata outside the replaced range. Only a shifted suffix needs new slots.
     const metadata = this.#metadata;
     if (metadata) {
       if (end === previousLength || end >= metadata.length) {
-        metadata.length = Math.min(start, metadata.length);
+        metadata.length = Math.min(writeStart, metadata.length);
       }
       else if (indexDelta === 0) {
-        metadata.fill(void 0, start, end);
+        metadata.fill(void 0, writeStart, end);
       }
       else {
         const shifted = this.#metadata = [];
-        copyMetadata(shifted, metadata, 0, start, 0);
+        copyMetadata(shifted, metadata, 0, writeStart, 0);
         copyMetadata(shifted, metadata, end, previousLength, newSuffixStart);
       }
     }
     if (replacement.#metadata) {
-      copyMetadata(this.#metadata ??= [], replacement.#metadata, 0, replacementLength, start);
+      copyMetadata(this.#metadata ??= [], replacement.#metadata, preservedPrefix, replacementLength, writeStart);
     }
 
     // All coordinates stay absolute, so the retained suffix moves once with this edit.
@@ -272,6 +271,19 @@ export class BlockTokenStream implements DefinitionLookup {
       }
     }
     return change;
+  }
+
+  #ensureCapacity(length: number): void {
+    if (length <= this.#fields.length) {
+      return;
+    }
+    let capacity = Math.max(BlockTokenCapacity.Initial * BlockTokenField.Stride, this.#fields.length * 2);
+    while (capacity < length) {
+      capacity *= 2;
+    }
+    const fields = new Int32Array(capacity);
+    fields.set(this.#fields.subarray(0, this.#fieldLength));
+    this.#fields = fields;
   }
 
   #matchesAfterShift(
@@ -326,6 +338,10 @@ export class BlockTokenStream implements DefinitionLookup {
     return this.#fields[index * BlockTokenField.Stride | BlockTokenField.End];
   }
 
+  nodeLength(index: number): number {
+    return this.#fields[index * BlockTokenField.Stride | BlockTokenField.Length];
+  }
+
   node(index: number): DirectNode["node"] | undefined {
     return this.#metadata?.[index]?.node;
   }
@@ -344,6 +360,14 @@ export class BlockTokenStream implements DefinitionLookup {
     this.#updateDefinitionCount(key, 1);
   }
 
+  hasDefinition(key: string): boolean {
+    return this.#definitionCounts?.has(key) === true;
+  }
+
+  hasDefinitions(): boolean {
+    return !!this.#definitionCounts?.size;
+  }
+
   /** Returns whether the key crossed the membership boundary. */
   #updateDefinitionCount(key: string, delta: number): boolean {
     const counts = this.#definitionCounts ??= new Map();
@@ -356,18 +380,5 @@ export class BlockTokenStream implements DefinitionLookup {
       counts.set(key, nextCount);
     }
     return previousCount === 0 || nextCount === 0;
-  }
-
-  #ensureCapacity(length: number): void {
-    if (length <= this.#fields.length) {
-      return;
-    }
-    let capacity = Math.max(BlockTokenCapacity.Initial * BlockTokenField.Stride, this.#fields.length * 2);
-    while (capacity < length) {
-      capacity *= 2;
-    }
-    const fields = new Int32Array(capacity);
-    fields.set(this.#fields.subarray(0, this.#fieldLength));
-    this.#fields = fields;
   }
 }

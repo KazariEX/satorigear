@@ -128,7 +128,6 @@ export class InlineRegionState {
     const structure = this.#structure;
     const tokens = structure.tokens;
     const regionsByBlock = this.#regionsByBlock;
-    const stableBlockCount = change?.stableBlockCount ?? 0;
     const oldRecordStart = change?.oldRecordStart ?? 0;
     const oldRecordEnd = change?.oldRecordEnd ?? 0;
     const newRecordEnd = change?.newRecordEnd ?? structure.records.length;
@@ -213,7 +212,7 @@ export class InlineRegionState {
     // 4. Propagate changed definition visibility to retained blocks outside the rebuilt range.
     // Regions track consulted labels, so unrelated definitions preserve block identity.
     if (definitionMembershipChanges.size > 0) {
-      const refreshDefinitions = (start: number, end: number, recordInvalidated: boolean): void => {
+      const refreshDefinitions = (start: number, end: number): void => {
         for (let index = start; index < end; index++) {
           const regions = regionsByBlock[index];
           let changed = false;
@@ -222,15 +221,14 @@ export class InlineRegionState {
               changed = true;
             }
           }
-          if (changed && recordInvalidated) {
+          if (changed) {
             invalidatedBlocks ??= [];
             invalidatedBlocks.push(index);
           }
         }
       };
-      refreshDefinitions(0, stableBlockCount, true);
-      refreshDefinitions(stableBlockCount, oldRecordStart, false);
-      refreshDefinitions(newRecordEnd, regionsByBlock.length, true);
+      refreshDefinitions(0, oldRecordStart);
+      refreshDefinitions(newRecordEnd, regionsByBlock.length);
     }
 
     return invalidatedBlocks ?? emptyArray;

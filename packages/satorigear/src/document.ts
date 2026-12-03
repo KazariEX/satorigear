@@ -110,17 +110,23 @@ export class DocumentImpl implements Document {
     const blockChange = this.#blockScanner.edit(change);
     const invalidatedBlocks = this.#regionState.update(change.nextSource, blockChange);
     this.#source = change.nextSource;
-    this.#updateTree(invalidatedBlocks, blockChange);
+    this.#updateTree(invalidatedBlocks, blockChange, change.changedSpan.start);
 
     return { changedSpan: change.changedSpan };
   }
 
-  #updateTree(invalidatedBlocks: readonly number[], change?: BlockScanChange): void {
+  #updateTree(invalidatedBlocks: readonly number[], change?: BlockScanChange, damageStart = 0): void {
     const records = this.#blockScanner.records;
     const regionsByBlock = this.#regionState.regionsByBlock;
     const root = this.#tree;
     const children = root.children;
-    const rebuildStart = change?.stableBlockCount ?? 0;
+    let rebuildStart = change?.stableBlockCount ?? 0;
+    // A rescanned prefix with identical tokens can keep its tree when its source
+    // and lookahead both end before the edit. Later offsets may have new line numbers.
+    const matchedEnd = change?.oldRecordStart ?? 0;
+    while (rebuildStart < matchedEnd && records[rebuildStart].dependencyEnd < damageStart) {
+      rebuildStart++;
+    }
     const firstChild = Math.min(rebuildStart, invalidatedBlocks[0] ?? rebuildStart);
     const startLine = children[firstChild - 1]?.position?.end.line ?? 1;
     const locator = this.#blockScanner.locator(startLine - 1);
@@ -145,10 +151,12 @@ export class DocumentImpl implements Document {
     let invalidatedIndex = 0;
     while (
       invalidatedIndex < invalidatedBlocks.length &&
-      invalidatedBlocks[invalidatedIndex] < rebuildStart
+      invalidatedBlocks[invalidatedIndex] < newRebuildEnd
     ) {
       const index = invalidatedBlocks[invalidatedIndex++];
-      children[index] = buildTreeBlock(records[index], regionsByBlock[index], context);
+      if (index < rebuildStart) {
+        children[index] = buildTreeBlock(records[index], regionsByBlock[index], context);
+      }
     }
     for (let index = rebuildStart; index < newRebuildEnd; index++) {
       children[index] = buildTreeBlock(records[index], regionsByBlock[index], context);

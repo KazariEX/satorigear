@@ -88,6 +88,15 @@ describe("reference", () => {
     expect(document.tree).toEqual(parser.parse(document.source));
   });
 
+  it("rebuilds a rescanned prefix block when a later definition resolves its reference", () => {
+    const document = parser.createDocument("[label]\n\nlast paragraph\n");
+    const start = document.source.indexOf("last");
+    document.edit([{ start, end: start + 14, text: "[label]: /url" }]);
+    expect(document.tree).toEqual(parser.parse(document.source));
+    document.edit([{ start, end: start + 13, text: "last paragraph" }]);
+    expect(document.tree).toEqual(parser.parse(document.source));
+  });
+
   it("keeps a reference until its last definition is removed", () => {
     const document = parser.createDocument("[label]\n\nseparator\n\n[label]: /first\n\n[label]: /second\n");
     const referenceBlock = document.tree.children[0];

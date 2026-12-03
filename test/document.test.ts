@@ -109,6 +109,17 @@ describe("markdown document", () => {
     expect(document.tree).toBe(tree);
   });
 
+  it("retains a rescanned prefix block before the edited paragraph", () => {
+    for (const prefix of ["first *paragraph*", "```js\nconst a = 1;\n```"]) {
+      const document = parser.createDocument(`${prefix}\n\nlast paragraph\n`);
+      const first = document.tree.children[0];
+      const start = document.source.indexOf("last");
+      document.edit([{ start, end: start + 4, text: "next" }]);
+      expect(document.tree.children[0]).toBe(first);
+      expect(document.tree).toEqual(parser.parse(document.source));
+    }
+  });
+
   it("keeps parsed fence nodes independent and shifts retained positions once", () => {
     for (const marker of ["```", "$$"]) {
       const source = `before\n\n${marker}\n  value\n${marker}\n`;
