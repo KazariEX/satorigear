@@ -68,22 +68,19 @@ export const feature: SyntaxFeature = {
           const firstMarker = blockQuoteOffset(source, contentOffset)!;
           const quoteLines = lines.child(start, firstMarker.offset, firstMarker.prefixColumns);
           let index = start + 1;
-          let lazyParagraph: boolean | undefined;
           for (; index < lines.length; index++) {
             if (!lines.lazy(index)) {
               const markerOffset = lineIndentOffset(source, lines, index);
               const marker = blockQuoteOffset(source, markerOffset);
               if (marker) {
                 quoteLines.pushFrom(lines, index, marker.offset, marker.prefixColumns);
-                lazyParagraph = void 0;
                 continue;
               }
-              lazyParagraph ??= context.endsWithParagraphLeaf(source, quoteLines, quoteLines.length - 1);
               // A recognized content offset already proves that the line is nonblank.
               if (
-                !lazyParagraph ||
-              markerOffset < 0 && isBlankLine(source, lines, index) ||
-              context.startsInterruptingBlock(source, lines, index, markerOffset)
+                markerOffset < 0 && isBlankLine(source, lines, index) ||
+                context.startsInterruptingBlock(source, lines, index, markerOffset) ||
+                !context.endsWithParagraphLeaf(source, quoteLines, quoteLines.length - 1)
               ) {
                 break;
               }

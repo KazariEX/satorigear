@@ -127,21 +127,20 @@ export const feature: SyntaxFeature = {
           const bodyStart = trimLineWhitespaceStart(source, markerEnd, lineEnd);
           const definitionLines = lines.child(start, bodyStart, 0);
           let index = start + 1;
-          let lazyParagraph: boolean | undefined;
           for (; index < lines.length; index++) {
             if (!lines.lazy(index)) {
               const line = definitionLines.pushAfterColumns(source, lines, index, 4);
               if (line === IndentedLine.Blank) {
                 definitionLines.pushFrom(lines, index);
-                lazyParagraph = false;
                 continue;
               }
               if (line === IndentedLine.Appended) {
-                lazyParagraph = void 0;
                 continue;
               }
-              lazyParagraph ??= context.endsWithParagraphLeaf(source, definitionLines, definitionLines.length - 1);
-              if (!lazyParagraph || context.startsInterruptingBlock(source, lines, index, line)) {
+              if (
+                context.startsInterruptingBlock(source, lines, index, line) ||
+                !context.endsWithParagraphLeaf(source, definitionLines, definitionLines.length - 1)
+              ) {
                 break;
               }
             }

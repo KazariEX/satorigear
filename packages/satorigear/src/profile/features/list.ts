@@ -20,12 +20,6 @@ interface ListMarker {
   delimiter: number;
 }
 
-const enum ParagraphLeafState {
-  No,
-  Yes,
-  Unknown,
-}
-
 // Interrupting list items require content. Ordered items must also start at one.
 const interruptingMarker = /(?:[*+-]|0{0,8}1[.)])[ \t]+[^ \t\r\n]/y;
 
@@ -260,8 +254,6 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
     tokens.push(BlockKind.ListItemOpen, marker.offset, marker.end);
     itemLines = lines.child(index, marker.contentOffset, marker.contentPrefixColumns);
     let hasContent = marker.hasContent;
-    // Probe the paragraph leaf only when an underindented line needs lazy continuation.
-    let paragraphLeaf = hasContent ? ParagraphLeafState.Unknown : ParagraphLeafState.No;
     index++;
     for (; index < lines.length; index++) {
       if (!lines.lazy(index)) {
@@ -277,13 +269,11 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
           }
           itemLines.pushFrom(lines, index);
           trailingBlank = true;
-          paragraphLeaf = ParagraphLeafState.No;
           continue;
         }
         if (line === IndentedLine.Appended) {
           trailingBlank = false;
           hasContent = true;
-          paragraphLeaf = ParagraphLeafState.Unknown;
           continue;
         }
         // Only underindented content reaches here, so any marker starts a sibling item.
@@ -292,14 +282,11 @@ const listStart: BlockStart = (source, lines, tokens, start, contentOffset, cont
           sibling = candidate;
           break;
         }
-        if (paragraphLeaf === ParagraphLeafState.Unknown) {
-          paragraphLeaf = context.endsWithParagraphLeaf(source, itemLines, itemLines.length - 1)
-            ? ParagraphLeafState.Yes
-            : ParagraphLeafState.No;
-        }
         if (
-          paragraphLeaf === ParagraphLeafState.No ||
-          context.startsInterruptingBlock(source, lines, index, line)
+          trailingBlank ||
+          !hasContent ||
+          context.startsInterruptingBlock(source, lines, index, line) ||
+          !context.endsWithParagraphLeaf(source, itemLines, itemLines.length - 1)
         ) {
           break;
         }

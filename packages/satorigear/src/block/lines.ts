@@ -402,7 +402,7 @@ export class BlockLines implements SourceLocator {
     index: number,
     start = lines.start(index),
     prefixColumns = lines.prefixColumns(index),
-    lazy = lines.lazy(index),
+    lazy = false,
   ): void {
     this.push(start, lines.end(index), lines.next(index), prefixColumns, lazy);
   }
