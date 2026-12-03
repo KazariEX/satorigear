@@ -1,5 +1,12 @@
 import type { List, ListItem } from "mdast";
-import { type BlockLines, IndentedLine, isBlankLine, lineIndentOffset, tabWidthAt } from "../../block/lines.ts";
+import {
+  type BlockLines,
+  IndentedLine,
+  isBlankLine,
+  lineIndentColumns,
+  lineIndentOffset,
+  tabWidthAt,
+} from "../../block/lines.ts";
 import { BlockKind } from "../../constants/block.ts";
 import { Character } from "../../constants/character.ts";
 import { type BlockNodeBuilder, buildBlockChildren } from "../../fragment/block.ts";
@@ -66,7 +73,7 @@ function listMarkerAt(
     return;
   }
 
-  const markerColumn = lines.prefixColumns(index) + markerEnd - lines.start(index);
+  const markerColumn = lineIndentColumns(source, lines, index, contentOffset) + markerEnd - contentOffset;
   let contentIndent = markerColumn + 1;
   let contentStart = markerEnd;
   let hasContent = false;

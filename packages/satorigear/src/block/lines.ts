@@ -515,6 +515,29 @@ export class BlockLines implements SourceLocator {
   }
 }
 
+/** Slices a line after consuming up to the requested indent columns. */
+export function dedentLine(source: string, lines: BlockLines, index: number, indent: number, end: number): string {
+  const lineEnd = lines.end(index);
+  let offset = lines.start(index);
+  let columns = lines.prefixColumns(index);
+  while (offset < lineEnd && columns < indent) {
+    const code = source.charCodeAt(offset);
+    if (code === Character.Space) {
+      columns++;
+    }
+    else if (code === Character.CharacterTabulation) {
+      columns += tabWidthAt(source, offset);
+    }
+    else {
+      break;
+    }
+    offset++;
+  }
+  return columns > indent
+    ? " ".repeat(columns - indent) + source.slice(offset, end)
+    : source.slice(offset, end);
+}
+
 /** Returns the first content offset after consuming up to three indent columns. */
 export function lineIndentOffset(source: string, lines: BlockLines, index: number): number {
   const end = lines.end(index);
@@ -535,6 +558,18 @@ export function lineIndentOffset(source: string, lines: BlockLines, index: numbe
     }
   }
   return -1;
+}
+
+/** Returns the column indent of a content offset within a line view. */
+export function lineIndentColumns(source: string, lines: BlockLines, index: number, contentOffset: number): number {
+  if (lines.physicallyContiguous()) {
+    return contentOffset - lines.start(index);
+  }
+  let columns = lines.prefixColumns(index);
+  for (let offset = lines.start(index); offset < contentOffset; offset++) {
+    columns += source.charCodeAt(offset) === Character.Space ? 1 : tabWidthAt(source, offset);
+  }
+  return columns;
 }
 
 export function isBlankLine(source: string, lines: BlockLines, index: number): boolean {

@@ -24,6 +24,14 @@ describe("list", () => {
       children: [{ type: "list", children: [{ type: "listItem", children: [{ type: "paragraph", children: [{ type: "text", value: "code" }] }] }] }],
     },
     {
+      name: "tab before list marker",
+      source: "> \t* a\n>    > b\n",
+      children: [
+        { type: "list", children: [{ type: "listItem", children: [{ type: "paragraph", children: [{ type: "text", value: "a" }] }] }] },
+        { type: "blockquote", children: [{ type: "paragraph", children: [{ type: "text", value: "b" }] }] },
+      ],
+    },
+    {
       name: "tab continuation indent",
       source: ">   - a\n> \t> b\n",
       children: [

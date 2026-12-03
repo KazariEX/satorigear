@@ -28,6 +28,16 @@ describe("code", () => {
     });
   });
 
+  it.each([
+    { name: "opening fence indent", source: "> \t```\n>   code\n> ```\n" },
+    { name: "closing fence indent", source: "> \t```\n>   code\n> \t```\n" },
+  ])("measures $name from physical tab stops", ({ source }) => {
+    expect(parser.parse(source).children[0]).toMatchObject({
+      type: "blockquote",
+      children: [{ type: "code", value: "code" }],
+    });
+  });
+
   it("includes later paragraphs in a code block when its closing fence is removed", () => {
     const source = "before\n\n```\ncode\n```\n\none\n\ntwo\n\nthree\n";
     const document = parser.createDocument(source);

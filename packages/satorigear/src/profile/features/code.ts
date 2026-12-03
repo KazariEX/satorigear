@@ -1,6 +1,6 @@
 import type { Code } from "mdast";
 import { createFence } from "../../block/fence.ts";
-import { type BlockLines, isBlankLine, lineIndentOffset, tabWidthAt } from "../../block/lines.ts";
+import { type BlockLines, dedentLine, isBlankLine, lineIndentOffset } from "../../block/lines.ts";
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
 import { decodeString } from "../../inline/decode.ts";
@@ -63,31 +63,6 @@ export function codeFenceClosingLine(
   }
 }
 
-/** Consume structural code indentation before publishing the literal body. */
-function indentedContent(source: string, lines: BlockLines, start: number, end: number): string {
-  const parts: string[] = [];
-  for (let index = start; index < end; index++) {
-    let offset = lines.start(index);
-    let columns = lines.prefixColumns(index);
-    const lineEnd = lines.end(index);
-    while (offset < lineEnd && columns < 4) {
-      const code = source.charCodeAt(offset);
-      if (code === Character.Space) {
-        columns++;
-      }
-      else if (code === Character.CharacterTabulation) {
-        columns += tabWidthAt(source, offset);
-      }
-      else {
-        break;
-      }
-      offset++;
-    }
-    parts.push(" ".repeat(Math.max(0, columns - 4)) + source.slice(offset, lineEnd));
-  }
-  return parts.join("\n");
-}
-
 export const feature: SyntaxFeature = {
   block: {
     starts: [
@@ -103,12 +78,16 @@ export const feature: SyntaxFeature = {
           while (end > start + 1 && isBlankLine(source, lines, end - 1)) {
             end--;
           }
+          const parts: string[] = [];
+          for (let index = start; index < end; index++) {
+            parts.push(dedentLine(source, lines, index, 4, lines.end(index)));
+          }
           return {
             node: {
               type: "code",
               lang: null,
               meta: null,
-              value: indentedContent(source, lines, start, end),
+              value: parts.join("\n"),
               position: void 0,
             },
             nextLine: end,

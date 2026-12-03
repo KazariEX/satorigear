@@ -1,5 +1,5 @@
 import { Character } from "../constants/character.ts";
-import { type BlockLines, tabWidthAt, trimLineWhitespaceStart } from "./lines.ts";
+import { type BlockLines, dedentLine, lineIndentColumns, lineIndentOffset, trimLineWhitespaceStart } from "./lines.ts";
 import type { BlockStartRegistration, DirectNode } from "./profile.ts";
 
 interface FenceOptions {
@@ -45,12 +45,19 @@ export function createFence(options: FenceOptions): Fence {
         return;
       }
       const close = findFenceClose(source, lines, start, lines.length, marker, markerEnd - offset, closing);
-      const indent = lines.prefixColumns(start) + offset - lines.start(start);
       const closed = close < lines.length;
       const last = closed ? close : close - 1;
       const content = lines.physicallyContiguous()
-        ? physicalFenceContent(source, lines, start, close - 1, indent, normalizeEndings)
-        : logicalFenceContent(source, lines, start, close - 1, closed, indent, normalizeEndings);
+        ? physicalFenceContent(source, lines, start, close - 1, offset - lines.start(start), normalizeEndings)
+        : logicalFenceContent(
+          source,
+          lines,
+          start,
+          close - 1,
+          closed,
+          lineIndentColumns(source, lines, start, offset),
+          normalizeEndings,
+        );
       const lineEnd = lines.end(start);
       const infoStart = trimLineWhitespaceStart(source, markerEnd, lineEnd);
       return {
@@ -87,7 +94,13 @@ function findFenceClose(
       }
     }
     if (first !== marker) {
-      continue;
+      if (first !== Character.CharacterTabulation || lines.physicallyContiguous()) {
+        continue;
+      }
+      offset = lineIndentOffset(source, lines, line);
+      if (offset < 0 || end - offset < length || source.charCodeAt(offset) !== marker) {
+        continue;
+      }
     }
     // The pattern accepts any run width. Check the last required marker first.
     if (source.charCodeAt(offset + length - 1) !== marker) {
@@ -150,28 +163,8 @@ function logicalFenceContent(
   }
   const parts: string[] = [];
   for (let index = start + 1; index <= last; index++) {
-    let offset = lines.start(index);
-    const lineEnd = lines.end(index);
-    let columns = lines.prefixColumns(index);
-    while (offset < lineEnd && columns < indent) {
-      const code = source.charCodeAt(offset);
-      if (code === Character.Space) {
-        columns++;
-      }
-      else if (code === Character.CharacterTabulation) {
-        columns += tabWidthAt(source, offset);
-      }
-      else {
-        break;
-      }
-      offset++;
-    }
-    parts.push(
-      " ".repeat(Math.max(0, columns - indent)) + source.slice(
-        offset,
-        normalizeEndings || index >= last ? lineEnd : lines.next(index),
-      ),
-    );
+    const end = normalizeEndings || index >= last ? lines.end(index) : lines.next(index);
+    parts.push(dedentLine(source, lines, index, indent, end));
   }
   return parts.join(normalizeEndings ? "\n" : "");
 }
