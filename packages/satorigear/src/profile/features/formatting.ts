@@ -42,14 +42,8 @@ function createFormatting(
 
 const formattingAsterisk = createFormatting("emphasis", Character.Asterisk, InlineKind.EmphasisOpen, {
   token: InlineKind.AsteriskRun,
-  single: {
-    open: InlineKind.EmphasisOpen,
-    close: InlineKind.EmphasisClose,
-  },
-  double: {
-    open: InlineKind.StrongOpen,
-    close: InlineKind.StrongClose,
-  },
+  single: InlineKind.EmphasisOpen,
+  double: InlineKind.StrongOpen,
   pairing: {
     kind: "partial",
     ruleOfThree: true,
@@ -58,14 +52,8 @@ const formattingAsterisk = createFormatting("emphasis", Character.Asterisk, Inli
 
 const formattingUnderscore = createFormatting("strong", Character.LowLine, InlineKind.StrongOpen, {
   token: InlineKind.UnderscoreRun,
-  single: {
-    open: InlineKind.EmphasisOpen,
-    close: InlineKind.EmphasisClose,
-  },
-  double: {
-    open: InlineKind.StrongOpen,
-    close: InlineKind.StrongClose,
-  },
+  single: InlineKind.EmphasisOpen,
+  double: InlineKind.StrongOpen,
   pairing: {
     kind: "partial",
     ruleOfThree: true,
@@ -75,10 +63,7 @@ const formattingUnderscore = createFormatting("strong", Character.LowLine, Inlin
 
 const formattingStrikethrough = createFormatting("delete", Character.Tilde, InlineKind.DeleteOpen, {
   token: InlineKind.TildeRun,
-  double: {
-    open: InlineKind.DeleteOpen,
-    close: InlineKind.DeleteClose,
-  },
+  double: InlineKind.DeleteOpen,
   pairing: {
     kind: "whole",
   },

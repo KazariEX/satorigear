@@ -12,32 +12,26 @@ import {
 } from "./tokens.ts";
 import type { SourceSpan } from "../source-view.ts";
 
-interface DelimiterPair {
-  open: InlineKind;
-  close: InlineKind;
-}
-
 interface BaseDelimiterConfig {
   token: InlineKind;
-  double?: DelimiterPair;
+  double?: InlineKind;
   allowIntraword?: boolean;
-  cjk?: boolean;
 }
 
 export type DelimiterConfig = BaseDelimiterConfig & (
   | {
-    single: DelimiterPair;
+    single: InlineKind;
     pairing: { kind: "partial"; ruleOfThree?: boolean };
   }
   | {
-    single?: DelimiterPair;
+    single?: InlineKind;
     pairing: { kind: "whole" };
   }
 );
 
 export interface ResolvedDelimiterConfig {
-  single?: DelimiterPair;
-  double?: DelimiterPair;
+  single?: InlineKind;
+  double?: InlineKind;
   bits: number;
 }
 
@@ -208,9 +202,9 @@ export class DelimiterStack {
         const closeStart = closer.start;
         const closeEnd = closeStart + use;
         // Partial delimiters always define a single replacement; unsupported whole runs were filtered before matching.
-        const pair = use === 2 ? closer.config.double! : closer.config.single!;
-        this.#record(tokens, opener.tokenIndex, openStart, openEnd, pair.open);
-        this.#record(tokens, closer.tokenIndex, closeStart, closeEnd, pair.close);
+        const openKind = use === 2 ? closer.config.double! : closer.config.single!;
+        this.#record(tokens, opener.tokenIndex, openStart, openEnd, openKind);
+        this.#record(tokens, closer.tokenIndex, closeStart, closeEnd, openKind + 1);
         opener.remaining -= use;
         closer.start += use;
         closer.remaining -= use;
