@@ -106,9 +106,6 @@ export const feature: SyntaxFeature = {
         marker: Character.GraveAccent,
         scan(source, start, tokens) {
           const openEnd = findMarkerRunEnd(source, start, Character.GraveAccent);
-          if (source.charCodeAt(start - 1) === Character.GraveAccent) {
-            return openEnd;
-          }
           const markerLength = openEnd - start;
           const end = findClosingRunEnd(source, openEnd, markerLength, "`", Character.GraveAccent);
           if (end < 0) {
