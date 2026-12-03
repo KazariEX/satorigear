@@ -16,11 +16,6 @@ interface FootnoteLabel {
   definitionKey: string;
 }
 
-interface FootnoteDefinitionFields {
-  label: string;
-  normalizedLabel: string;
-}
-
 function footnoteLabelEnd(source: string, start: number, limit: number): number | undefined {
   if (
     source.charCodeAt(start) !== Character.LeftSquareBracket ||
@@ -88,12 +83,11 @@ export const feature: SyntaxFeature = {
           const close = tokenStart + tokens.nodeLength(tokenStart) - 1;
           const start = context.locator.locationAt(tokens.start(tokenStart));
           const children = buildBlockChildren<FootnoteDefinition["children"][number]>(tokenStart, context);
-          // This rule only builds openers emitted with their parsed definition fields.
-          const fields = tokens.value<FootnoteDefinitionFields>(tokenStart)!;
+          const label = context.source.slice(tokens.start(tokenStart) + 2, tokens.end(tokenStart) - 2);
           return {
             type: "footnoteDefinition",
-            identifier: fields.normalizedLabel,
-            label: decodeString(fields.label),
+            identifier: tokens.value<string>(tokenStart)!,
+            label: decodeString(label),
             children,
             position: {
               start,
@@ -152,18 +146,14 @@ export const feature: SyntaxFeature = {
           ) {
             definitionLines.pop();
           }
-          const label = source.slice(contentOffset + 2, markerEnd - 2);
-          const normalizedLabel = normalizeIdentifier(label);
+          const identifier = normalizeIdentifier(source.slice(contentOffset + 2, markerEnd - 2));
           tokens.push(
             BlockKind.FootnoteDefinitionOpen,
             contentOffset,
             markerEnd,
             {
-              definitionKey: footnoteDefinitionHead + normalizedLabel,
-              value: {
-                label,
-                normalizedLabel,
-              },
+              definitionKey: footnoteDefinitionHead + identifier,
+              value: identifier,
             },
           );
           context.scanBlockLines(source, definitionLines, tokens);

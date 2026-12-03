@@ -295,20 +295,13 @@ export class BlockTokenStream implements DefinitionLookup {
     }
     const metadata = this.#metadata?.[index];
     const nextMetadata = next.#metadata?.[nextIndex];
-    if (metadata !== nextMetadata) {
-      if (metadata?.definitionKey !== nextMetadata?.definitionKey) {
-        return false;
-      }
-      const value = metadata?.value;
-      const nextValue = nextMetadata?.value;
-      if (
-        value !== nextValue && (
-          value === null || typeof value !== "object" ||
-          nextValue === null || typeof nextValue !== "object"
-        )
-      ) {
-        return false;
-      }
+    if (
+      metadata !== nextMetadata && (
+        metadata?.definitionKey !== nextMetadata?.definitionKey ||
+        metadata?.value !== nextMetadata?.value
+      )
+    ) {
+      return false;
     }
     return start === end || end <= damageStart || start >= damageEnd;
   }
