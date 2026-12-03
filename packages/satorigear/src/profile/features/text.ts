@@ -1,6 +1,7 @@
 import { Character } from "../../constants/character.ts";
 import { InlineKind } from "../../constants/inline.ts";
 import { characterReferenceEnd, decodeReference } from "../../inline/decode.ts";
+import { findLineEndingEnd } from "../../inline/tokenizer.ts";
 import { appendInlineToken, inlineTokenEnd, inlineTokenStart, inlineTokenText } from "../../inline/tokens.ts";
 import { isAsciiPunctuation } from "../utils.ts";
 import type { SyntaxFeature } from "../types.ts";
@@ -25,13 +26,7 @@ export const feature: SyntaxFeature = {
           const next = source.charCodeAt(start + 1);
           if (next === Character.LineFeed || next === Character.CarriageReturn) {
             // The break absorbs its line ending, so projection spans one token.
-            let offset = start + 2;
-            if (next === Character.CarriageReturn && source.charCodeAt(offset) === Character.LineFeed) {
-              offset++;
-            }
-            while (source.charCodeAt(offset) === Character.Space) {
-              offset++;
-            }
+            const offset = findLineEndingEnd(source, start + 1);
             appendInlineToken(tokens, InlineKind.HardBreak, start, offset);
             return offset;
           }

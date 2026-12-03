@@ -61,7 +61,7 @@ export function findClosingRunEnd(source: string, start: number, width: number, 
   return -1;
 }
 
-function scanLineEnding(source: string, start: number, tokens: number[]): number {
+export function findLineEndingEnd(source: string, start: number): number {
   let next = start + 1;
   if (source.charCodeAt(start) === Character.CarriageReturn && source.charCodeAt(next) === Character.LineFeed) {
     next++;
@@ -69,6 +69,11 @@ function scanLineEnding(source: string, start: number, tokens: number[]): number
   while (source.charCodeAt(next) === Character.Space) {
     next++;
   }
+  return next;
+}
+
+function scanLineEnding(source: string, start: number, tokens: number[]): number {
+  const next = findLineEndingEnd(source, start);
   if (source.charCodeAt(start - 1) === Character.Space && source.charCodeAt(start - 2) === Character.Space) {
     let spaces = start - 2;
     while (source.charCodeAt(spaces - 1) === Character.Space) {
