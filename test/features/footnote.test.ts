@@ -219,6 +219,26 @@ describe("footnote", () => {
     });
   });
 
+  it("keeps NUL-containing link labels distinct from footnote keys across edits", () => {
+    const calls = "[^x] and [link][footnote\0x]\n\n";
+    const document = parser.createDocument(calls + "[footnote\0x]: /url");
+    expect(document.tree.children[0]).toMatchObject({
+      children: [
+        { type: "text", value: "[^x] and " },
+        { type: "linkReference", identifier: "footnote\0x" },
+      ],
+    });
+
+    document.edit([{ start: calls.length, end: document.source.length, text: "[^x]: note" }]);
+    expect(document.tree.children[0]).toMatchObject({
+      children: [
+        { type: "footnoteReference", identifier: "x" },
+        { type: "text", value: " and [link][footnote\0x]" },
+      ],
+    });
+    expect(document.tree).toEqual(parser.parse(document.source));
+  });
+
   it("keeps full and incremental parsing equivalent as definitions change", () => {
     const document = parser.createDocument("call[^a]\n");
 

@@ -9,7 +9,7 @@ import { inlineTokenText } from "../../inline/tokens.ts";
 import { isSpaceTabOrLineEnding, normalizeIdentifier } from "../utils.ts";
 import type { SyntaxFeature } from "../types.ts";
 
-const footnoteDefinitionHead = "footnote\0";
+const footnoteDefinitionHead = "FOOTNOTE\0";
 
 interface FootnoteLabel {
   end: number;
