@@ -50,7 +50,7 @@ export const feature: SyntaxFeature = {
           if (!lines.lazy(index) && columns <= 3) {
             const setext = setextMarkerAt(source, source.charCodeAt(contentStart), contentStart, lineEnd);
             if (setext) {
-              kind = setext === Character.EqualsSign ? BlockKind.SetextHeading1Open : BlockKind.SetextHeading2Open;
+              kind = setext === Character.EqualsSign ? BlockKind.Heading1Open : BlockKind.Heading2Open;
               underlineEnd = lineEnd;
               index++;
               break;

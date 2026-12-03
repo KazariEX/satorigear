@@ -3,7 +3,6 @@ import { trimLineWhitespaceEnd, trimLineWhitespaceStart } from "../../block/line
 import { BlockKind } from "../../constants/block.ts";
 import { Character } from "../../constants/character.ts";
 import { buildInlineFragment } from "../../fragment/inline.ts";
-import type { BlockNodeBuilder } from "../../fragment/block.ts";
 import type { SyntaxFeature } from "../types.ts";
 
 function atxMarkerEnd(source: string, markerOffset: number, lineEnd: number): number {
@@ -41,48 +40,36 @@ export function setextMarkerAt(
   return offset === lineEnd ? marker : void 0;
 }
 
-function createBuildHeading(openKind: number): BlockNodeBuilder {
-  return (tokenStart, context) => {
-    const tokens = context.structure.tokens;
-    const kind = tokens.kind(tokenStart);
-    const start = context.locator.locationAt(tokens.start(tokenStart));
-    const inline = buildInlineFragment(tokenStart, context);
-    const result: Heading = {
-      type: "heading",
-      depth: kind - openKind + 1 as Heading["depth"],
-      children: inline.children,
-      position: {
-        start,
-        end: context.locator.locationAt(tokens.end(tokenStart)),
-      },
-    };
-    if (inline.attributes) {
-      result.attributes = inline.attributes;
-    }
-    return result;
-  };
-}
-
 export const feature: SyntaxFeature = {
   block: {
     builds: [
       {
         token: [
-          BlockKind.AtxHeading1Open,
-          BlockKind.AtxHeading2Open,
-          BlockKind.AtxHeading3Open,
-          BlockKind.AtxHeading4Open,
-          BlockKind.AtxHeading5Open,
-          BlockKind.AtxHeading6Open,
+          BlockKind.Heading1Open,
+          BlockKind.Heading2Open,
+          BlockKind.Heading3Open,
+          BlockKind.Heading4Open,
+          BlockKind.Heading5Open,
+          BlockKind.Heading6Open,
         ],
-        build: createBuildHeading(BlockKind.AtxHeading1Open),
-      },
-      {
-        token: [
-          BlockKind.SetextHeading1Open,
-          BlockKind.SetextHeading2Open,
-        ],
-        build: createBuildHeading(BlockKind.SetextHeading1Open),
+        build(tokenStart, context) {
+          const tokens = context.structure.tokens;
+          const start = context.locator.locationAt(tokens.start(tokenStart));
+          const inline = buildInlineFragment(tokenStart, context);
+          const result: Heading = {
+            type: "heading",
+            depth: tokens.kind(tokenStart) - BlockKind.Heading1Open + 1 as Heading["depth"],
+            children: inline.children,
+            position: {
+              start,
+              end: context.locator.locationAt(tokens.end(tokenStart)),
+            },
+          };
+          if (inline.attributes) {
+            result.attributes = inline.attributes;
+          }
+          return result;
+        },
       },
     ],
     starts: [
@@ -115,7 +102,7 @@ export const feature: SyntaxFeature = {
             contentEnd = trimLineWhitespaceEnd(source, contentStart, closer);
           }
           tokens.pushInlineFrame(
-            BlockKind.AtxHeading1Open + markerEnd - contentOffset - 1,
+            BlockKind.Heading1Open + markerEnd - contentOffset - 1,
             contentOffset,
             lineEnd,
             contentStart,
