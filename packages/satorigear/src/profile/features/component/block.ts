@@ -8,7 +8,7 @@ import { attributesEnd, parseAttributes } from "../attributes/shared.ts";
 import { codeFenceClosingLine } from "../code.ts";
 import { appendYamlBlock, buildYamlBlock } from "../frontmatter.ts";
 import { componentNameEnd, normalizeComponentName } from "./shared.ts";
-import type { BlockFeature, BlockStart } from "../../../block/profile.ts";
+import type { BlockFeature } from "../../../block/profile.ts";
 import type { BlockScanContext } from "../../../block/scanner.ts";
 import type { BlockTokenStream } from "../../../block/tokens.ts";
 import type { Attributes } from "../attributes/types.ts";
@@ -105,19 +105,11 @@ function slotOpeningAt(
   if (source.charCodeAt(contentOffset) !== Character.NumberSign) {
     return;
   }
-  const code = source.charCodeAt(contentOffset + 1);
-  if (
-    code === Character.NumberSign ||
-    code === Character.Space ||
-    code === Character.CharacterTabulation
-  ) {
-    return;
-  }
   const nameEnd = componentNameEnd(source, contentOffset + 1, true);
-  const lineEnd = lines.end(index);
-  if (nameEnd === void 0 || nameEnd > lineEnd) {
+  if (nameEnd === void 0) {
     return;
   }
+  const lineEnd = lines.end(index);
   const offset = trimLineWhitespaceStart(source, nameEnd, lineEnd);
   const end = openingAttributesEnd(source, offset, lineEnd);
   if (end === void 0) {
@@ -136,23 +128,22 @@ function blockOpeningAt(
   lines: BlockLines,
   index: number,
   contentOffset: number,
-  shorthand: boolean,
+  allowShorthand: boolean,
 ): BlockOpening | undefined {
   let offset = contentOffset;
   while (source.charCodeAt(offset) === Character.Colon) {
     offset++;
   }
   const fenceSize = offset - contentOffset;
-  if (shorthand ? fenceSize !== 1 : fenceSize < 2) {
+  if (fenceSize === 0 || !allowShorthand && fenceSize < 2) {
     return;
   }
   const lineEnd = lines.end(index);
-  if (!shorthand) {
+  if (fenceSize >= 2) {
     offset = trimLineWhitespaceStart(source, offset, lineEnd);
   }
-  const nameStart = offset;
-  const nameEnd = componentNameEnd(source, nameStart, true);
-  if (nameEnd === void 0 || nameEnd > lineEnd) {
+  const nameEnd = componentNameEnd(source, offset, true);
+  if (nameEnd === void 0) {
     return;
   }
   offset = trimLineWhitespaceStart(source, nameEnd, lineEnd);
@@ -322,38 +313,6 @@ const buildBlockLabel: BlockNodeBuilder<Paragraph> = (tokenStart, context) => {
   };
 };
 
-function createBlockStart(shorthand: boolean): BlockStart {
-  return (source, lines, tokens, start, contentOffset, context) => {
-    const opening = blockOpeningAt(source, lines, start, contentOffset, shorthand);
-    if (!opening) {
-      return;
-    }
-    if (shorthand) {
-      emitOpening(tokens, contentOffset, opening);
-      const lineEnd = lines.end(start);
-      tokens.push(BlockKind.BlockComponentClose, lineEnd, lineEnd);
-      return start + 1;
-    }
-    const closing = blockClose(source, lines, start, lines.length, opening);
-    if (!closing) {
-      context.retainLookahead(lines.next(lines.length - 1));
-      return;
-    }
-    emitOpening(tokens, contentOffset, opening);
-    emitComponentBody(
-      source,
-      lines,
-      tokens,
-      start + 1,
-      closing.index,
-      closing.offset,
-      context,
-    );
-    tokens.push(BlockKind.BlockComponentClose, closing.offset, lines.end(closing.index));
-    return closing.index + 1;
-  };
-}
-
 export const blockBuilds: BlockFeature["builds"] = [
   {
     token: BlockKind.BlockComponentLabelOpen,
@@ -378,7 +337,6 @@ export const blockBuilds: BlockFeature["builds"] = [
       }
       if (tokens.kind(openingToken) === BlockKind.BlockComponentAttributes) {
         parsed = parseAttributes(context.source, tokens.start(openingToken));
-        openingToken++;
       }
       const nameEnd = tokens.end(tokenStart);
       const start = context.locator.locationAt(tokens.start(tokenStart));
@@ -416,7 +374,7 @@ export const blockBuilds: BlockFeature["builds"] = [
         attributes: {
           ...parsed,
           name: normalizeComponentName(
-            context.source.slice(tokens.start(tokenStart) + 1, tokens.end(tokenStart)).trim(),
+            context.source.slice(tokens.start(tokenStart) + 1, tokens.end(tokenStart)),
           ),
         },
         children,
@@ -435,17 +393,36 @@ export const blockStarts: BlockFeature["starts"] = [
       Character.Colon,
     ],
     interrupt(source, lines, index, contentOffset) {
-      return (
-        blockOpeningAt(source, lines, index, contentOffset, false) !== void 0 ||
-        blockOpeningAt(source, lines, index, contentOffset, true) !== void 0
-      );
+      return blockOpeningAt(source, lines, index, contentOffset, true) !== void 0;
     },
-    start: createBlockStart(false),
-  },
-  {
-    codes: [
-      Character.Colon,
-    ],
-    start: createBlockStart(true),
+    start(source, lines, tokens, start, contentOffset, context) {
+      const opening = blockOpeningAt(source, lines, start, contentOffset, true);
+      if (!opening) {
+        return;
+      }
+      if (opening.fenceSize === 1) {
+        emitOpening(tokens, contentOffset, opening);
+        const lineEnd = lines.end(start);
+        tokens.push(BlockKind.BlockComponentClose, lineEnd, lineEnd);
+        return start + 1;
+      }
+      const closing = blockClose(source, lines, start, lines.length, opening);
+      if (!closing) {
+        context.retainLookahead(lines.next(lines.length - 1));
+        return;
+      }
+      emitOpening(tokens, contentOffset, opening);
+      emitComponentBody(
+        source,
+        lines,
+        tokens,
+        start + 1,
+        closing.index,
+        closing.offset,
+        context,
+      );
+      tokens.push(BlockKind.BlockComponentClose, closing.offset, lines.end(closing.index));
+      return closing.index + 1;
+    },
   },
 ];

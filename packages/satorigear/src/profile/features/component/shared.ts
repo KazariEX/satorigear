@@ -29,7 +29,6 @@ function isNameSeparator(code: number): boolean {
   return (
     code === Character.HyphenMinus ||
     code === Character.LowLine ||
-    code === Character.Solidus ||
     code === Character.FullStop
   );
 }
