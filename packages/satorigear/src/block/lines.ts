@@ -418,7 +418,7 @@ export class BlockLines implements SourceLocator {
         consumed++;
       }
       else if (code === Character.CharacterTabulation) {
-        consumed += 4 - (consumed % 4);
+        consumed += tabWidthAt(source, offset);
       }
       else {
         break;
@@ -521,14 +521,22 @@ export class BlockLines implements SourceLocator {
 
 /** Returns the first content offset after consuming up to three indent columns. */
 export function lineIndentOffset(source: string, lines: BlockLines, index: number): number {
+  const end = lines.end(index);
   let offset = lines.start(index);
-  const limit = Math.min(lines.end(index), offset + 4 - lines.prefixColumns(index));
-  while (offset < limit) {
+  let columns = lines.prefixColumns(index);
+  while (offset < end && columns <= 3) {
     const code = source.charCodeAt(offset);
-    if (code !== Character.Space) {
-      return code === Character.CharacterTabulation ? -1 : offset;
+    if (code === Character.Space) {
+      columns++;
+      offset++;
     }
-    offset++;
+    else if (code === Character.CharacterTabulation) {
+      columns += tabWidthAt(source, offset);
+      offset++;
+    }
+    else {
+      return offset;
+    }
   }
   return -1;
 }

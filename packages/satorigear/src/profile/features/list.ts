@@ -1,5 +1,5 @@
 import type { List, ListItem } from "mdast";
-import { type BlockLines, IndentedLine, isBlankLine, lineIndentOffset } from "../../block/lines.ts";
+import { type BlockLines, IndentedLine, isBlankLine, lineIndentOffset, tabWidthAt } from "../../block/lines.ts";
 import { BlockKind } from "../../constants/block.ts";
 import { Character } from "../../constants/character.ts";
 import { type BlockNodeBuilder, buildBlockChildren } from "../../fragment/block.ts";
@@ -78,7 +78,7 @@ function listMarkerAt(
   let hasContent = false;
   let prefixColumns = 0;
   if (markerEnd < lineEnd) {
-    const firstPaddingColumns = padding === Character.CharacterTabulation ? 4 - markerColumn % 4 : 1;
+    const firstPaddingColumns = padding === Character.CharacterTabulation ? tabWidthAt(source, markerEnd) : 1;
     let column = markerColumn + firstPaddingColumns;
     contentStart++;
     while (contentStart < lineEnd) {
@@ -87,7 +87,7 @@ function listMarkerAt(
         column++;
       }
       else if (code === Character.CharacterTabulation) {
-        column += 4 - (column % 4);
+        column += tabWidthAt(source, contentStart);
       }
       else {
         // After list padding, a thematic break must continue with the same marker.

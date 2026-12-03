@@ -57,4 +57,32 @@ describe("blockquote", () => {
       }
     }
   });
+
+  it.each([
+    {
+      name: "indented code after nested tabs",
+      source: ">\t>\t\tcode\n",
+      child: { type: "blockquote", children: [{ type: "code", value: "  code" }] },
+    },
+    {
+      name: "paragraph after nested tab and spaces",
+      source: ">\t>   foo\n",
+      child: { type: "blockquote", children: [{ type: "paragraph", children: [{ type: "text", value: "foo" }] }] },
+    },
+    {
+      name: "paragraph after two-column physical tab",
+      source: "> \tcode\n",
+      child: { type: "paragraph", children: [{ type: "text", value: "code" }] },
+    },
+    {
+      name: "nested quote after two-column physical tab",
+      source: "> \t> foo\n",
+      child: { type: "blockquote", children: [{ type: "paragraph", children: [{ type: "text", value: "foo" }] }] },
+    },
+  ])("expands physical tab stops for $name", ({ source, child }) => {
+    expect(parser.parse(source).children[0]).toMatchObject({
+      type: "blockquote",
+      children: [child],
+    });
+  });
 });

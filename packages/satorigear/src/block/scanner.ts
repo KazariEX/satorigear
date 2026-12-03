@@ -3,7 +3,7 @@ import { BlockKind } from "../constants/block.ts";
 import { Character } from "../constants/character.ts";
 import { buildBlockNode, createBuildContext } from "../fragment/block.ts";
 import { shiftTail } from "../primitives.ts";
-import { BlockLines, lineIndentOffset } from "./lines.ts";
+import { BlockLines, lineIndentOffset, tabWidthAt } from "./lines.ts";
 import { type BlockTokenChange, BlockTokenStream } from "./tokens.ts";
 import type { InlineProfile } from "../inline/profile.ts";
 import type { SourceLocator, SourceSpan } from "../source-view.ts";
@@ -98,7 +98,7 @@ export class BlockScanContext {
         if (code !== Character.Space && code !== Character.CharacterTabulation) {
           break;
         }
-        columns += code === Character.Space ? 1 : 4 - columns % 4;
+        columns += code === Character.Space ? 1 : tabWidthAt(source, contentOffset);
         contentOffset++;
       }
       if (contentOffset === lineEnd) {

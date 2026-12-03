@@ -21,6 +21,13 @@ describe("code", () => {
     });
   });
 
+  it("removes indented code columns using physical tab stops", () => {
+    expect(parser.parse("> \t   code\n").children[0]).toMatchObject({
+      type: "blockquote",
+      children: [{ type: "code", value: " code" }],
+    });
+  });
+
   it("includes later paragraphs in a code block when its closing fence is removed", () => {
     const source = "before\n\n```\ncode\n```\n\none\n\ntwo\n\nthree\n";
     const document = parser.createDocument(source);

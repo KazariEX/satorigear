@@ -76,7 +76,7 @@ function indentedContent(source: string, lines: BlockLines, start: number, end: 
         columns++;
       }
       else if (code === Character.CharacterTabulation) {
-        columns += Math.max(4 - columns, tabWidthAt(source, offset));
+        columns += tabWidthAt(source, offset);
       }
       else {
         break;

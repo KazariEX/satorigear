@@ -1,5 +1,5 @@
 import type { Paragraph } from "mdast";
-import { trimLineWhitespaceStart } from "../../block/lines.ts";
+import { tabWidthAt } from "../../block/lines.ts";
 import { BlockKind, paddedLineFeed } from "../../constants/block.ts";
 import { Character } from "../../constants/character.ts";
 import { buildInlineFragment } from "../../fragment/inline.ts";
@@ -27,15 +27,28 @@ export const feature: SyntaxFeature = {
           while (spaceEnd < lineEnd && first === Character.Space) {
             first = source.charCodeAt(++spaceEnd);
           }
-          const contentStart = spaceEnd < lineEnd && first === Character.CharacterTabulation
-            ? trimLineWhitespaceStart(source, spaceEnd + 1, lineEnd)
-            : spaceEnd;
+          let contentStart = spaceEnd;
+          let columns = lines.prefixColumns(index) + (spaceEnd - lineStart);
+          if (spaceEnd < lineEnd && first === Character.CharacterTabulation) {
+            while (contentStart < lineEnd) {
+              const code = source.charCodeAt(contentStart);
+              if (code === Character.Space) {
+                columns++;
+              }
+              else if (code === Character.CharacterTabulation) {
+                columns += tabWidthAt(source, contentStart);
+              }
+              else {
+                break;
+              }
+              contentStart++;
+            }
+          }
           if (contentStart === lineEnd) {
             break;
           }
-          const chunkStart = Math.min(spaceEnd, lineStart + Math.max(0, 3 - lines.prefixColumns(index)));
-          if (!lines.lazy(index) && chunkStart === contentStart) {
-            const setext = setextMarkerAt(source, first, contentStart, lineEnd);
+          if (!lines.lazy(index) && columns <= 3) {
+            const setext = setextMarkerAt(source, source.charCodeAt(contentStart), contentStart, lineEnd);
             if (setext) {
               kind = setext === Character.EqualsSign ? BlockKind.SetextHeading1Open : BlockKind.SetextHeading2Open;
               underlineEnd = lineEnd;
@@ -46,6 +59,9 @@ export const feature: SyntaxFeature = {
               break;
             }
           }
+          const chunkStart = contentStart > spaceEnd
+            ? contentStart
+            : Math.min(spaceEnd, lineStart + Math.max(0, 3 - lines.prefixColumns(index)));
           const previousEnd = lines.next(index - 1);
           if (!hasPaddedLineFeed) {
             let padded = chunkStart < spaceEnd;

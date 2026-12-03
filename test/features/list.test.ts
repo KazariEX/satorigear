@@ -12,6 +12,32 @@ describe("list", () => {
     });
   });
 
+  it.each([
+    {
+      name: "tab after space padding",
+      source: "> * \tcode\n",
+      children: [{ type: "list", children: [{ type: "listItem", children: [{ type: "code", value: "code" }] }] }],
+    },
+    {
+      name: "tab immediately after marker",
+      source: "> *\t   code\n",
+      children: [{ type: "list", children: [{ type: "listItem", children: [{ type: "paragraph", children: [{ type: "text", value: "code" }] }] }] }],
+    },
+    {
+      name: "tab continuation indent",
+      source: ">   - a\n> \t> b\n",
+      children: [
+        { type: "list", children: [{ type: "listItem", children: [{ type: "paragraph", children: [{ type: "text", value: "a" }] }] }] },
+        { type: "blockquote", children: [{ type: "paragraph", children: [{ type: "text", value: "b" }] }] },
+      ],
+    },
+  ])("measures $name from physical tab stops", ({ source, children }) => {
+    expect(parser.parse(source).children[0]).toMatchObject({
+      type: "blockquote",
+      children,
+    });
+  });
+
   it.each(["\n", "\r", "\r\n"])("detects list spread across %j line endings", (ending) => {
     expect(parser.parse(`- first${ending}${ending}- second${ending}`).children[0]).toMatchObject({
       type: "list",
