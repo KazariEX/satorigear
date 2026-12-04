@@ -104,7 +104,7 @@ function scanAngleDestination(source: string, start: number, lineEnd: number): n
   return end;
 }
 
-function scanBalancedDestination(source: string, start: number, offset: number, lineEnd: number): number {
+function scanBalancedDestination(source: string, offset: number, lineEnd: number): number {
   let depth = 0;
   while (offset < lineEnd) {
     const code = source.charCodeAt(offset);
@@ -125,7 +125,7 @@ function scanBalancedDestination(source: string, start: number, offset: number, 
     }
     offset++;
   }
-  return offset > start && depth === 0 ? offset : -1;
+  return depth === 0 ? offset : -1;
 }
 
 function sliceLines(source: string, lines: BlockLines, first: number, start: number, last: number, end: number): string {
@@ -264,9 +264,10 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
     if (end < lineEnd) {
       const code = source.charCodeAt(end);
       if (code !== Character.Space && code !== Character.CharacterTabulation) {
-        end = scanBalancedDestination(source, offset, end, lineEnd);
+        end = scanBalancedDestination(source, end, lineEnd);
       }
     }
+    // Empty and unbalanced destinations are both rejected here.
     if (end <= offset) {
       return;
     }
