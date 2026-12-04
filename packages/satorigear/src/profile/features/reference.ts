@@ -147,10 +147,11 @@ function scanTitle(
   lineIndex: number,
   offset: number,
   closer: number,
-  titleOnNextLine: boolean,
   context: BlockScanContext,
 ): TitleMatch | undefined {
   const firstLine = lineIndex;
+  // A title that starts on the line after its destination may not span further lines.
+  const titleOnNextLine = lineIndex !== destinationLine;
   const titleStart = ++offset;
   scan: for (; ;) {
     const lineEnd = lines.end(lineIndex);
@@ -277,19 +278,17 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
 
   const destinationLine = lineIndex;
   offset = trimLineWhitespaceStart(source, offset, lineEnd);
-  let titleOnNextLine = false;
   if (offset === lineEnd && lineIndex + 1 < lines.length) {
     lineIndex++;
     lineEnd = lines.end(lineIndex);
     offset = trimLineWhitespaceStart(source, lines.start(lineIndex), lineEnd);
-    titleOnNextLine = true;
   }
 
   let title: string | undefined;
   let endLine = destinationLine + 1;
   const closer = titleCloser(source.charCodeAt(offset));
   if (closer) {
-    const match = scanTitle(source, lines, destinationLine, lineIndex, offset, closer, titleOnNextLine, context);
+    const match = scanTitle(source, lines, destinationLine, lineIndex, offset, closer, context);
     if (!match) {
       return;
     }
