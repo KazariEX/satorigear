@@ -39,6 +39,7 @@ export const feature: SyntaxFeature = {
                 columns += tabWidthAt(source, contentStart);
               }
               else {
+                first = code;
                 break;
               }
               contentStart++;
@@ -48,7 +49,7 @@ export const feature: SyntaxFeature = {
             break;
           }
           if (!lines.lazy(index) && columns <= 3) {
-            const setext = setextMarkerAt(source, source.charCodeAt(contentStart), contentStart, lineEnd);
+            const setext = setextMarkerAt(source, first, contentStart, lineEnd);
             if (setext) {
               kind = setext === Character.EqualsSign ? BlockKind.Heading1Open : BlockKind.Heading2Open;
               underlineEnd = lineEnd;
