@@ -26,10 +26,11 @@ export const feature: SyntaxFeature = {
             return -1;
           }
           let end = start + 1;
-          while (isShortcodeCharacter(source.charCodeAt(end))) {
-            end++;
+          let code = source.charCodeAt(end);
+          while (isShortcodeCharacter(code)) {
+            code = source.charCodeAt(++end);
           }
-          if (end === start + 1 || source.charCodeAt(end) !== Character.Colon) {
+          if (end === start + 1 || code !== Character.Colon) {
             return -1;
           }
           end++;

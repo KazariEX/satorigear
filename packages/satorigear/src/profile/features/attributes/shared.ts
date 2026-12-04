@@ -98,10 +98,10 @@ function scanAttributes(
 
   while (offset < limit) {
     offset = trimLineWhitespaceStart(source, offset, limit);
-    if (source.charCodeAt(offset) === Character.RightCurlyBracket) {
+    const marker = source.charCodeAt(offset);
+    if (marker === Character.RightCurlyBracket) {
       return offset + 1;
     }
-    const marker = source.charCodeAt(offset);
     if (marker === Character.FullStop || marker === Character.NumberSign) {
       offset++;
       const valueStart = offset;
@@ -120,10 +120,10 @@ function scanAttributes(
     }
 
     const nameStart = offset;
-    if (source.charCodeAt(offset) === Character.Colon) {
-      offset++;
-    }
     let code = source.charCodeAt(offset);
+    if (code === Character.Colon) {
+      code = source.charCodeAt(++offset);
+    }
     if (!isAsciiLetter(code) && code !== Character.LowLine) {
       return;
     }
@@ -147,7 +147,7 @@ function scanAttributes(
         const name = source.slice(nameStart, nameEnd);
         assignAttribute(
           attributes,
-          source.charCodeAt(nameStart) === Character.Colon ? name : `:${name}`,
+          code === Character.Colon ? name : `:${name}`,
           "true",
         );
       }

@@ -16,10 +16,11 @@ function blockQuoteOffset(source: string, markerOffset: number): BlockQuoteMarke
   }
   let offset = markerOffset + 1;
   let prefixColumns = 0;
-  if (source.charCodeAt(offset) === Character.Space) {
+  const code = source.charCodeAt(offset);
+  if (code === Character.Space) {
     offset++;
   }
-  else if (source.charCodeAt(offset) === Character.CharacterTabulation) {
+  else if (code === Character.CharacterTabulation) {
     prefixColumns = tabWidthAt(source, offset) - 1;
     offset++;
   }

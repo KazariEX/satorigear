@@ -54,14 +54,14 @@ function listMarkerAt(
     if (!isAsciiDigit(marker)) {
       return;
     }
+    delimiter = source.charCodeAt(markerEnd);
     while (
       markerEnd < lineEnd &&
       markerEnd - contentOffset < 9 &&
-      isAsciiDigit(source.charCodeAt(markerEnd))
+      isAsciiDigit(delimiter)
     ) {
-      markerEnd++;
+      delimiter = source.charCodeAt(++markerEnd);
     }
-    delimiter = source.charCodeAt(markerEnd);
     if (delimiter !== Character.FullStop && delimiter !== Character.RightParenthesis) {
       return;
     }

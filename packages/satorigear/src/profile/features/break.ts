@@ -17,8 +17,9 @@ export function isThematicBreak(
   ) {
     return false;
   }
-  let count = 0;
-  for (let offset = contentOffset, end = lines.end(index); offset < end; offset++) {
+  // The opening marker counts; start after it.
+  let count = 1;
+  for (let offset = contentOffset + 1, end = lines.end(index); offset < end; offset++) {
     const code = source.charCodeAt(offset);
     if (code === marker) {
       count++;

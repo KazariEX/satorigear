@@ -7,20 +7,20 @@ import type { SyntaxFeature } from "../types.ts";
 
 function atxMarkerEnd(source: string, markerOffset: number, lineEnd: number): number {
   let markerEnd = markerOffset + 1;
+  let code = source.charCodeAt(markerEnd);
   while (
     markerEnd < lineEnd &&
     markerEnd - markerOffset < 6 &&
-    source.charCodeAt(markerEnd) === Character.NumberSign
+    code === Character.NumberSign
   ) {
-    markerEnd++;
+    code = source.charCodeAt(++markerEnd);
   }
-  if (markerEnd < lineEnd) {
-    const code = source.charCodeAt(markerEnd);
-    if (code !== Character.Space && code !== Character.CharacterTabulation) {
-      return 0;
-    }
-  }
-  return markerEnd;
+  return (
+    markerEnd < lineEnd &&
+    code !== Character.Space &&
+    code !== Character.CharacterTabulation
+  ) ? 0
+    : markerEnd;
 }
 
 export function setextMarkerAt(
@@ -33,10 +33,14 @@ export function setextMarkerAt(
     return;
   }
   let offset = markerOffset + 1;
-  while (offset < lineEnd && source.charCodeAt(offset) === marker) {
-    offset++;
+  let code = source.charCodeAt(offset);
+  while (offset < lineEnd && code === marker) {
+    code = source.charCodeAt(++offset);
   }
-  offset = trimLineWhitespaceStart(source, offset, lineEnd);
+  // The run's last read already tells whether trailing whitespace remains.
+  if (code === Character.Space || code === Character.CharacterTabulation) {
+    offset = trimLineWhitespaceStart(source, offset + 1, lineEnd);
+  }
   return offset === lineEnd ? marker : void 0;
 }
 
