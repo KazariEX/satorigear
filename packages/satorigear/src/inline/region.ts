@@ -17,6 +17,14 @@ class InlineRegion extends SourceView {
   tokens: InlineTokenStream = emptyArray;
   rawTokens: InlineTokenStream = emptyArray;
   dependencies: string | ReadonlySet<string> | typeof definitionAny | undefined;
+
+  depends(changes: ReadonlySet<string>): boolean {
+    return this.dependencies === definitionAny || (
+      typeof this.dependencies === "string"
+        ? changes.has(this.dependencies)
+        : this.dependencies !== void 0 && isDefinitionShared(this.dependencies, changes)
+    );
+  }
 }
 
 function isDefinitionShared(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
@@ -77,19 +85,12 @@ class InlineRegionResolver implements DefinitionLookup {
 
   updateDefinitions(region: InlineRegion, changes: ReadonlySet<string>): boolean {
     const dependencies = region.dependencies;
-    if (
-      changes.size === 0 ||
-      dependencies === void 0 ||
-      dependencies !== definitionAny && !(
-        typeof dependencies === "string"
-          ? changes.has(dependencies)
-          : isDefinitionShared(dependencies, changes)
-      )
-    ) {
+    if (changes.size === 0 || !region.depends(changes)) {
       return false;
     }
     this.#resolve(region, region.rawTokens);
-    return true;
+    // Recheck a wildcard dependency now that we know which labels the region consulted.
+    return dependencies !== definitionAny || region.depends(changes);
   }
 
   #resolve(region: InlineRegion, rawTokens: InlineTokenStream): void {
