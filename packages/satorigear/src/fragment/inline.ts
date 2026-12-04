@@ -238,9 +238,9 @@ function buildFragment(context: InlineBuildContext, cursor: number, closer: Inli
     const startOffset = inlineTokenStart(tokens, index);
     if (cursor < startOffset) {
       const node = buildLiteral(context, cursor, startOffset);
-      children?.push(node) ?? (
-        children = [node]
-      );
+      // The node below always follows, so pushing into an empty array is cheaper than growing [node] again.
+      children ??= [];
+      children.push(node);
     }
     const sourceStart = context.view.mapOffset(startOffset);
     const start = context.locator.locationAt(sourceStart);
