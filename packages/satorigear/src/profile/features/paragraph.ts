@@ -22,13 +22,14 @@ export const feature: SyntaxFeature = {
         while (index < lines.length) {
           const lineStart = lines.start(index);
           const lineEnd = lines.end(index);
+          const prefixColumns = lines.prefixColumns(index);
           let spaceEnd = lineStart;
           let first = source.charCodeAt(spaceEnd);
           while (spaceEnd < lineEnd && first === Character.Space) {
             first = source.charCodeAt(++spaceEnd);
           }
           let contentStart = spaceEnd;
-          let columns = lines.prefixColumns(index) + (spaceEnd - lineStart);
+          let columns = prefixColumns + spaceEnd - lineStart;
           if (spaceEnd < lineEnd && first === Character.CharacterTabulation) {
             while (contentStart < lineEnd) {
               const code = source.charCodeAt(contentStart);
@@ -62,7 +63,7 @@ export const feature: SyntaxFeature = {
           }
           const chunkStart = contentStart > spaceEnd
             ? contentStart
-            : Math.min(spaceEnd, lineStart + Math.max(0, 3 - lines.prefixColumns(index)));
+            : Math.min(spaceEnd, lineStart + Math.max(0, 3 - prefixColumns));
           const previousEnd = lines.next(index - 1);
           if (!hasPaddedLineFeed) {
             let padded = chunkStart < spaceEnd;
