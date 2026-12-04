@@ -236,13 +236,17 @@ const linkDefinitionStart: BlockStart = (source, lines, tokens, start, contentOf
   offset = trimLineWhitespaceStart(source, offset, lineEnd);
   if (offset === lineEnd) {
     const nextLine = lineIndex + 1;
-    context.retainLookahead(nextLine < lines.length ? lines.end(nextLine) : lines.next(lineIndex));
-    if (nextLine >= lines.length || isBlankLine(source, lines, nextLine)) {
+    lineEnd = nextLine < lines.length ? lines.end(nextLine) : lines.next(lineIndex);
+    context.retainLookahead(lineEnd);
+    if (nextLine >= lines.length) {
       return;
     }
     lineIndex = nextLine;
-    lineEnd = lines.end(lineIndex);
+    // One scan both rejects a blank line and finds the destination.
     offset = trimLineWhitespaceStart(source, lines.start(lineIndex), lineEnd);
+    if (offset === lineEnd) {
+      return;
+    }
   }
 
   let destination: string;
