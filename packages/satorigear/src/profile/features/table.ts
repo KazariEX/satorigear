@@ -194,30 +194,6 @@ function buildTableRow(tokenStart: number, context: BlockBuildContext): TableRow
   };
 }
 
-function tableAlignment(
-  tokenStart: number,
-  context: BlockBuildContext,
-): AlignType[] {
-  const tokens = context.structure.tokens;
-  const result: AlignType[] = [];
-  for (
-    let token = tokenStart;
-    tokens.kind(token) !== BlockKind.TableRowOpen &&
-    tokens.kind(token) !== BlockKind.TableClose;
-    token++
-  ) {
-    const kind = tokens.kind(token);
-    result.push(
-      kind === BlockKind.TableAlignLeft
-        ? "left"
-        : kind === BlockKind.TableAlignRight
-          ? "right"
-          : kind === BlockKind.TableAlignCenter ? "center" : null,
-    );
-  }
-  return result;
-}
-
 export const feature: SyntaxFeature = {
   block: {
     fallbacks: [
@@ -286,11 +262,25 @@ export const feature: SyntaxFeature = {
           const close = tokenStart + tokens.nodeLength(tokenStart) - 1;
           const start = context.locator.locationAt(tokens.start(tokenStart));
           // Tables are emitted as a header row, delimiter leaves, then body rows.
+          // Scanning proved the header width equals the number of alignment leaves.
           const header = tokenStart + 1;
+          const headerRow = buildTableRow(header, context);
+          const width = headerRow.children.length;
           const delimiter = header + tokens.nodeLength(header);
-          const align = tableAlignment(delimiter, context);
-          const rows = [buildTableRow(header, context)];
-          for (let row = delimiter + align.length; row < close; row += tokens.nodeLength(row)) {
+          const align: AlignType[] = new Array(width);
+          for (let column = 0; column < width; column++) {
+            switch (tokens.kind(delimiter + column)) {
+              case BlockKind.TableAlignLeft: align[column] = "left";
+                break;
+              case BlockKind.TableAlignRight: align[column] = "right";
+                break;
+              case BlockKind.TableAlignCenter: align[column] = "center";
+                break;
+              default: align[column] = null;
+            }
+          }
+          const rows = [headerRow];
+          for (let row = delimiter + width; row < close; row += tokens.nodeLength(row)) {
             rows.push(buildTableRow(row, context));
           }
           return {
