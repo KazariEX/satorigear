@@ -19,21 +19,57 @@ import { feature as featureParagraph } from "./features/paragraph.ts";
 import { feature as featureReference } from "./features/reference.ts";
 import { feature as featureTable } from "./features/table.ts";
 import { feature as featureText } from "./features/text.ts";
+import type { Emoji } from "./features/emoji/types.ts";
 import type { MathOptions } from "./features/math/types.ts";
 import type { SyntaxProfile } from "./types.ts";
 
+/** All features are off by default (CommonMark only). */
 export interface FeatureOptions {
+  /**
+   * Attribute lists wrapped in curly braces.
+   * @example `{.class #id foo="bar"}`
+   */
   attributes?: boolean;
+  /**
+   * Mustache-style interpolation with an optional fallback value.
+   * @example `{{ interpolation || fallback }}`
+   */
   binding?: boolean;
+  /** Soft line breaks as hard breaks. */
   breaks?: boolean;
+  /**
+   * CJK-friendly emphasis and strikethrough boundaries.
+   * @example `**你好，**世界。`
+   */
   cjk?: boolean;
+  /**
+   * MDC-style block and inline components.
+   *
+   * A leading YAML props block inside a block component is kept as a raw `Yaml` node without built-in YAML parsing.
+   * @example `::name`...`::` / `:name[content]{attrs}`
+   */
   component?: boolean;
+  /**
+   * Colon-wrapped Emoji shortcodes.
+   *
+   * Each node retains the raw shortcode in {@link Emoji.value | value} without built-in conversion.
+   * @example `:smile:`
+   */
   emoji?: boolean;
+  /** GFM footnotes. */
   footnote?: boolean;
+  /** Frontmatter, with `anywhere` intentionally unsupported. */
   frontmatter?: boolean | FrontmatterOptions;
+  /**
+   * Block and inline math.
+   * @example `$$`...`$$` / `$x = y + 1$`
+   */
   math?: boolean | MathOptions;
+  /** GFM strikethrough. */
   strikethrough?: boolean | StrikethroughOptions;
+  /** GFM tables. */
   table?: boolean;
+  /** GFM task lists. */
   taskList?: boolean;
 }
 
