@@ -40,7 +40,7 @@ const parser = createParser({
   features: {
     attributes: true,
     binding: true,
-    break: true,
+    breaks: true,
     cjk: true,
     component: true,
     emoji: true,
@@ -67,11 +67,11 @@ const mdast = document.tree;
 
 ## Performance
 
-Benchmarked against Sätteri <sup>0.11.6</sup> and Remark (`mdast-util-from-markdown@2.0.3`), which also produce MDAST, with feature sets kept as equivalent as possible for each profile.
+Benchmarked against Sätteri <sup>0.11.7</sup> and Remark (`mdast-util-from-markdown@2.0.3`), which also produce MDAST, with feature sets kept as equivalent as possible for each profile.
 
 <!-- benchmark:start environment -->
 
-> Median of 4 isolated mean-time runs at commit [`7076a95`](https://github.com/yggdrasilp/satorigear/commit/7076a95832c4fa9d764ad25f39aa8e518513e2b3) on Apple M3, node 26.13.1, arm64-darwin.
+> Median of 4 isolated mean-time runs at commit [`015e214`](https://github.com/yggdrasilp/satorigear/commit/015e21484e4ee88b2cd4dddb4f7c729d3667a5e1) on Apple M3, node 26.13.1, arm64-darwin.
 > SatoriGear and Sätteri run in paired AB/BA order; comparisons are normalized to SatoriGear (↑ faster, ↓ slower). Lower time and higher throughput are better.
 
 <!-- benchmark:end -->
@@ -84,17 +84,17 @@ Benchmarked against Sätteri <sup>0.11.6</sup> and Remark (`mdast-util-from-mark
 
 | Engine | Mean time | vs. SatoriGear | Throughput |
 | --- | ---: | ---: | ---: |
-| **SatoriGear** | 342 µs | baseline | 571 MiB/s |
-| Sätteri | 924 µs | ↓ 2.70× | 212 MiB/s |
-| Remark | 60.7 ms | ↓ 177.36× | 3.22 MiB/s |
+| **SatoriGear** | 337 µs | baseline | 580 MiB/s |
+| Sätteri | 915 µs | ↓ 2.71× | 214 MiB/s |
+| Remark | 60.4 ms | ↓ 179.27× | 3.24 MiB/s |
 
 #### CommonMark 0.31.2 examples, 14919 bytes, 652 documents
 
 | Engine | Mean time | vs. SatoriGear | Throughput |
 | --- | ---: | ---: | ---: |
-| **SatoriGear** | 320 µs | baseline | 44.4 MiB/s |
-| Sätteri | 1.43 ms | ↓ 4.48× | 9.92 MiB/s |
-| Remark | 25.2 ms | ↓ 78.64× | 0.56 MiB/s |
+| **SatoriGear** | 317 µs | baseline | 44.8 MiB/s |
+| Sätteri | 1.43 ms | ↓ 4.50× | 9.97 MiB/s |
+| Remark | 25.2 ms | ↓ 79.31× | 0.57 MiB/s |
 
 ### Built-in features
 
@@ -102,14 +102,14 @@ Benchmarked against Sätteri <sup>0.11.6</sup> and Remark (`mdast-util-from-mark
 
 | Engine | Mean time | vs. SatoriGear | Throughput |
 | --- | ---: | ---: | ---: |
-| **SatoriGear** | 8.20 ms | baseline | 106 MiB/s |
-| Sätteri | 12.5 ms | ↓ 1.52× | 69.7 MiB/s |
+| **SatoriGear** | 7.54 ms | baseline | 115 MiB/s |
+| Sätteri | 12.3 ms | ↓ 1.63× | 70.6 MiB/s |
 
 #### Public APIs README, 232580 bytes, 1 document
 
 | Engine | Mean time | vs. SatoriGear | Throughput |
 | --- | ---: | ---: | ---: |
-| **SatoriGear** | 1.79 ms | baseline | 124 MiB/s |
-| Sätteri | 2.65 ms | ↓ 1.48× | 83.7 MiB/s |
+| **SatoriGear** | 1.43 ms | baseline | 155 MiB/s |
+| Sätteri | 2.65 ms | ↓ 1.85× | 83.7 MiB/s |
 
 <!-- benchmark:end -->
