@@ -3,6 +3,7 @@ import { InlineKind, InlineRole } from "../constants/inline.ts";
 import { type DelimiterConfig, DelimiterStack, emitResolvedTokens, type ResolvedDelimiterConfig, resolveDelimiterConfigs } from "../inline/delimiter.ts";
 import {
   inlineTokenCount,
+  inlineTokenData,
   inlineTokenEnd,
   InlineTokenField,
   inlineTokenKind,
@@ -16,6 +17,7 @@ import { referenceIdentifier } from "./utils.ts";
 import type { DefinitionLookup } from "../block/tokens.ts";
 
 export interface InlineResolverOptions {
+  breaks: boolean;
   cjk: boolean;
   component: boolean;
   footnote: boolean;
@@ -32,30 +34,42 @@ export type InlineResolver = (
 // brackets, even if the first is escaped, so later probes never rescan a suffix.
 const referenceTail = /\[(?:[^[\]\\]|\\[\s\S])*\]/y;
 
+function hasDirectTail(tokens: InlineTokenStream, close: number): boolean {
+  return inlineTokenKind(tokens, close) === InlineKind.LinkTail || inlineTokenData(tokens, close) !== 0;
+}
+
+function setBoundary(tokens: number[], index: number, kind: InlineKind, end: number): void {
+  const field = index * InlineTokenField.Stride;
+  tokens[field | InlineTokenField.Kind] = kind;
+  tokens[field | InlineTokenField.End] = end;
+}
+
+function matchFootnote(
+  source: string,
+  tokens: number[],
+  definitions: DefinitionLookup,
+  open: number,
+  close: number,
+): number {
+  if (hasDirectTail(tokens, close)) {
+    return -1;
+  }
+  const label = footnoteLabelAt(source, inlineTokenEnd(tokens, open) - 1, source.length);
+  if (!label || label.end !== inlineTokenEnd(tokens, close) || !definitions.hasDefinition(label.definitionKey)) {
+    return -1;
+  }
+  const field = open * InlineTokenField.Stride;
+  if (tokens[field | InlineTokenField.Kind] === InlineKind.ImageOpen) {
+    tokens[field | InlineTokenField.Start]++;
+  }
+  setBoundary(tokens, open, InlineKind.FootnoteReference, label.end);
+  return label.end;
+}
+
 function opensComponentLabel(tokens: InlineTokenStream, open: number): boolean {
   return open > 0 &&
     inlineTokenKind(tokens, open - 1) === InlineKind.InlineComponent &&
     inlineTokenEnd(tokens, open - 1) === inlineTokenStart(tokens, open);
-}
-
-// Physical mates remain stable when reference suffixes consume tokens or nested links become literal.
-function pairBrackets(tokens: InlineTokenStream, start: number, end: number): number[] {
-  const mates = new Array<number>(end);
-  const openers: number[] = [];
-  for (let index = start; index < end; index++) {
-    const kind = inlineTokenKind(tokens, index);
-    if (kind === InlineKind.BracketOpen || kind === InlineKind.ImageOpen) {
-      openers.push(index);
-    }
-    else if (kind === InlineKind.BracketClose || kind === InlineKind.LinkTail) {
-      const open = openers.pop();
-      if (open !== void 0) {
-        mates[open] = index;
-        mates[index] = open;
-      }
-    }
-  }
-  return mates;
 }
 
 function componentOpening(
@@ -80,7 +94,22 @@ function componentOpening(
   return InlineKind.InlineSpanOpen;
 }
 
-function matchedLinkEnd(
+function closeComponent(tokens: number[], open: number, close: number, claim: InlineKind): void {
+  const at = inlineTokenStart(tokens, close);
+  if (claim === InlineKind.InlineComponentOpen) {
+    // Its name and label form one node. An empty label leaves the component a leaf.
+    const openingEnd = inlineTokenEnd(tokens, open);
+    tokens[open * InlineTokenField.Stride | InlineTokenField.Kind] = InlineKind.None;
+    if (openingEnd >= at) {
+      tokens[close * InlineTokenField.Stride | InlineTokenField.Kind] = InlineKind.None;
+      return;
+    }
+    setBoundary(tokens, open - 1, claim, openingEnd);
+  }
+  setBoundary(tokens, close, claim + 1, at + 1);
+}
+
+function matchedReferenceEnd(
   source: string,
   tokens: InlineTokenStream,
   definitions: DefinitionLookup,
@@ -88,13 +117,10 @@ function matchedLinkEnd(
   close: number,
   lastVisibleOpener: number,
 ): number {
-  const end = inlineTokenEnd(tokens, close);
-  if (inlineTokenKind(tokens, close) === InlineKind.LinkTail) {
-    return end;
-  }
   if (!definitions.hasDefinitions()) {
     return -1;
   }
+  const end = inlineTokenEnd(tokens, close);
   referenceTail.lastIndex = end;
   let suffixEnd = referenceTail.test(source) ? referenceTail.lastIndex : -1;
   let identifier = suffixEnd > end + 2 ? referenceIdentifier(source.slice(end + 1, suffixEnd - 1)) : "";
@@ -112,10 +138,34 @@ function matchedLinkEnd(
   return definitions.hasDefinition(identifier) ? suffixEnd : -1;
 }
 
-function setBoundary(tokens: number[], index: number, kind: InlineKind, end: number): void {
-  const field = index * InlineTokenField.Stride;
-  tokens[field | InlineTokenField.Kind] = kind;
-  tokens[field | InlineTokenField.End] = end;
+// Physical mates remain stable when reference suffixes consume tokens or nested links become literal.
+function pairBrackets(tokens: InlineTokenStream, start: number, end: number): number[] {
+  const mates = new Array<number>(end);
+  const openers: number[] = [];
+  let consumedEnd = -1;
+  for (let index = start; index < end; index++) {
+    if (consumedEnd >= 0 && inlineTokenStart(tokens, index) < consumedEnd) {
+      continue;
+    }
+    const kind = inlineTokenKind(tokens, index);
+    if (kind === InlineKind.BracketOpen || kind === InlineKind.ImageOpen) {
+      openers.push(index);
+    }
+    else if (kind === InlineKind.BracketClose || kind === InlineKind.LinkTail) {
+      const open = openers.pop();
+      if (open !== void 0) {
+        mates[open] = index;
+        mates[index] = open;
+        if (kind === InlineKind.BracketClose && !opensComponentLabel(tokens, open)) {
+          const tailEnd = inlineTokenData(tokens, index);
+          if (tailEnd > 0) {
+            consumedEnd = tailEnd;
+          }
+        }
+      }
+    }
+  }
+  return mates;
 }
 
 function resolvePairs(
@@ -138,50 +188,53 @@ function resolvePairs(
   let consumedEnd = -1;
 
   for (let index = start; index < end; index++) {
-    const kind = inlineTokenKind(tokens, index);
-    const opener = kind === InlineKind.BracketOpen || kind === InlineKind.ImageOpen;
-    if (
-      opener && (
-        options.component ||
-        options.footnote && source.charCodeAt(inlineTokenEnd(tokens, index)) === Character.CircumflexAccent
-      )
-    ) {
-      mates ??= pairBrackets(tokens, index, end);
-    }
-    const close = opener ? mates?.[index] : void 0;
-    const component = options.component && kind === InlineKind.BracketOpen && close !== void 0;
-    // Physical link labels nest. Remember the furthest closer, including when a
-    // reference suffix consumes an opener before its physical closer is reached.
-    const insideLink = index < resourceLabelEnd;
-    if (component && inlineTokenKind(tokens, close) === InlineKind.LinkTail) {
-      resourceLabelEnd = Math.max(resourceLabelEnd, close);
-    }
-    if (consumedEnd >= 0 && inlineTokenStart(tokens, index) < consumedEnd) {
-      tokens[index * InlineTokenField.Stride | InlineTokenField.Kind] = InlineKind.None;
+    const field = index * InlineTokenField.Stride;
+    const kind = tokens[field | InlineTokenField.Kind] as InlineKind;
+    if (consumedEnd >= 0 && tokens[field | InlineTokenField.Start] < consumedEnd) {
+      // Physical link labels nest. Remember the furthest closer even when a
+      // reference suffix consumes an opener before its physical closer is reached.
+      if (options.component && kind === InlineKind.BracketOpen) {
+        mates ??= pairBrackets(tokens, index, end);
+        const close = mates[index];
+        if (close !== void 0 && hasDirectTail(tokens, close)) {
+          resourceLabelEnd = Math.max(resourceLabelEnd, close);
+        }
+      }
+      tokens[field | InlineTokenField.Kind] = InlineKind.None;
       continue;
     }
+
     const delimiter = delimiters[kind];
     if (delimiter) {
       scopes ??= new DelimiterStack();
       scopes.add(source, tokens, index, delimiter);
       continue;
     }
-    if (opener) {
-      if (options.footnote && close !== void 0 && inlineTokenKind(tokens, close) === InlineKind.BracketClose) {
-        const label = footnoteLabelAt(source, inlineTokenEnd(tokens, index) - 1, source.length);
-        if (label && label.end === inlineTokenEnd(tokens, close) && definitions.hasDefinition(label.definitionKey)) {
-          consumedEnd = label.end;
-          setBoundary(tokens, index, InlineKind.FootnoteReference, consumedEnd);
-          if (kind === InlineKind.ImageOpen) {
-            tokens[index * InlineTokenField.Stride | InlineTokenField.Start]++;
-          }
+
+    if (kind === InlineKind.BracketOpen || kind === InlineKind.ImageOpen) {
+      if (
+        options.component ||
+        options.footnote && source.charCodeAt(tokens[field | InlineTokenField.End]) === Character.CircumflexAccent
+      ) {
+        mates ??= pairBrackets(tokens, index, end);
+      }
+      const close = mates?.[index];
+      const component = options.component && kind === InlineKind.BracketOpen && close !== void 0;
+      const insideLink = index < resourceLabelEnd;
+      if (component && hasDirectTail(tokens, close)) {
+        resourceLabelEnd = Math.max(resourceLabelEnd, close);
+      }
+      if (options.footnote && close !== void 0) {
+        const footnoteEnd = matchFootnote(source, tokens, definitions, index, close);
+        if (footnoteEnd >= 0) {
+          consumedEnd = footnoteEnd;
           continue;
         }
       }
       if (component) {
         const opening = componentOpening(source, tokens, index, close, insideLink);
         if (opening !== InlineKind.None) {
-          tokens[index * InlineTokenField.Stride | InlineTokenField.Kind] = opening;
+          tokens[field | InlineTokenField.Kind] = opening;
           if (insideLink) {
             literalLabelEnd = Math.max(literalLabelEnd, close);
           }
@@ -189,7 +242,7 @@ function resolvePairs(
         }
       }
       if (index < literalLabelEnd && kind !== InlineKind.ImageOpen) {
-        tokens[index * InlineTokenField.Stride | InlineTokenField.Kind] = InlineKind.None;
+        tokens[field | InlineTokenField.Kind] = InlineKind.None;
         if (close !== void 0) {
           tokens[close * InlineTokenField.Stride | InlineTokenField.Kind] = InlineKind.None;
         }
@@ -199,6 +252,7 @@ function resolvePairs(
       lastVisibleOpener = index;
       continue;
     }
+
     if (kind !== InlineKind.BracketClose && kind !== InlineKind.LinkTail) {
       continue;
     }
@@ -208,27 +262,12 @@ function resolvePairs(
     let open: number;
     if (claim === InlineKind.InlineComponentOpen || claim === InlineKind.InlineSpanOpen) {
       open = mate!;
-      const at = inlineTokenStart(tokens, index);
-      const openingEnd = inlineTokenEnd(tokens, open);
-      if (claim === InlineKind.InlineComponentOpen) {
-        // Its name and label form one node. An empty label leaves the component a leaf.
-        tokens[open * InlineTokenField.Stride | InlineTokenField.Kind] = InlineKind.None;
-        if (openingEnd >= at) {
-          tokens[index * InlineTokenField.Stride | InlineTokenField.Kind] = InlineKind.None;
-        }
-        else {
-          setBoundary(tokens, open - 1, claim, openingEnd);
-          setBoundary(tokens, index, claim + 1, at + 1);
-        }
-      }
-      else {
-        setBoundary(tokens, index, claim + 1, at + 1);
-      }
+      closeComponent(tokens, open, index, claim);
+    }
+    else if (index < literalLabelEnd && claim !== InlineKind.ImageOpen) {
+      continue;
     }
     else {
-      if (index < literalLabelEnd && mate !== void 0 && inlineTokenKind(tokens, mate) !== InlineKind.ImageOpen) {
-        continue;
-      }
       const label = openers.pop();
       if (label === void 0) {
         continue;
@@ -237,13 +276,17 @@ function resolvePairs(
       if (!image && label < lastLinkOpener) {
         continue;
       }
-      const closeEnd = matchedLinkEnd(source, tokens, definitions, label, index, lastVisibleOpener);
+      const tokenEnd = tokens[field | InlineTokenField.End];
+      const directEnd = kind === InlineKind.LinkTail ? tokenEnd : tokens[field | InlineTokenField.Data];
+      const direct = directEnd > 0;
+      const closeEnd = direct
+        ? directEnd
+        : matchedReferenceEnd(source, tokens, definitions, label, index, lastVisibleOpener);
       if (closeEnd < 0) {
         continue;
       }
       open = label;
-      const opening = (kind === InlineKind.LinkTail ? InlineKind.LinkOpen : InlineKind.ReferenceOpen) + (image ? 2 : 0);
-      const tokenEnd = inlineTokenEnd(tokens, index);
+      const opening = (direct ? InlineKind.LinkOpen : InlineKind.ReferenceOpen) + (image ? 2 : 0);
       tokens[open * InlineTokenField.Stride | InlineTokenField.Kind] = opening;
       setBoundary(tokens, index, opening + 1, closeEnd);
       if (!image) {
@@ -295,6 +338,7 @@ export function createInlineResolver(
           closing !== InlineKind.BracketClose ||
           options.component ||
           options.footnote && source.charCodeAt(inlineTokenEnd(tokens, start)) === Character.CircumflexAccent ||
+          inlineTokenData(tokens, close) !== 0 ||
           definitions.hasDefinitions()
         )
       ) {

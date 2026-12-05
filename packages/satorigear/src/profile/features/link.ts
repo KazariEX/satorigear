@@ -76,7 +76,7 @@ function linkDestinationEnd(source: string, start: number, end: number): number 
 
 const titleLineEnding = /[\r\n]/;
 const titleIndent = /(?<=[\r\n])[ \t]+/g;
-const titleTail = /(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^)\\]|\\.)*\))[ \t\r\n]*/sy;
+const titleTail = /(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.)*\))[ \t\r\n]*/sy;
 const destinationBoundary = /.*?[<\\()\t\n\r ]/sy;
 
 export function decodeLinkTitle(source: string): string {
@@ -113,9 +113,8 @@ function scanLinkTail(source: string, start: number, tokens: number[]): number {
     return end;
   }
   let offset = skipWhitespace(source, contentStart);
-  let destinationEnd = offset;
   if (source.charCodeAt(offset) !== Character.RightParenthesis) {
-    destinationEnd = linkDestinationEnd(source, offset, Math.max(offset, prefixEnd));
+    const destinationEnd = linkDestinationEnd(source, offset, Math.max(offset, prefixEnd));
     if (destinationEnd < 0) {
       return -1;
     }
@@ -124,8 +123,9 @@ function scanLinkTail(source: string, start: number, tokens: number[]): number {
       return -1;
     }
   }
-  const end = offset + 1;
-  appendInlineToken(tokens, InlineKind.LinkTail, start, end, destinationEnd);
+  const end = start + 1;
+  // Defer general tails via BracketClose (data = closeEnd) so line endings and inline syntax stay intact unless paired.
+  appendInlineToken(tokens, InlineKind.BracketClose, start, end, offset + 1);
   return end;
 }
 
@@ -192,10 +192,11 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
       let destinationEnd = end;
       let title: string | null = null;
 
-      // Only the general form records a separate end for its destination.
-      const resourceEnd = inlineTokenData(context.tokens, closeToken);
-      if (resourceEnd) {
-        start = skipWhitespace(source, start, resourceEnd);
+      // Plain single-line tails keep data=0; deferred general tails store closeEnd.
+      const general = inlineTokenData(context.tokens, closeToken) !== 0;
+      if (general) {
+        start = skipWhitespace(source, start, end);
+        const resourceEnd = start < end ? linkDestinationEnd(source, start, start) : start;
         destinationEnd = resourceEnd;
         if (source.charCodeAt(start) === Character.LessThanSign) {
           start++;
@@ -212,7 +213,7 @@ function createBuildMedia(media: "image" | "link", resourceKind: "direct" | "ref
       }
       // The ordinary destination pattern already excludes backslashes.
       const destination = source.slice(start, destinationEnd);
-      const url = resourceEnd ? decodeString(destination) : decodeEntities(destination);
+      const url = general ? decodeString(destination) : decodeEntities(destination);
 
       return isImage
         ? {
@@ -326,7 +327,7 @@ export const feature: SyntaxFeature = {
       {
         kind: "text",
         token: InlineKind.LinkTail,
-        build: (tokenIndex, context) => decodeString(
+        build: (tokenIndex, context) => decodeEntities(
           inlineTokenText(context.view.text, context.tokens, tokenIndex),
         ),
       },

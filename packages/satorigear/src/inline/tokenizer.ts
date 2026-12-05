@@ -1,6 +1,5 @@
 import { ScratchView } from "../block/scratch.ts";
 import { Character } from "../constants/character.ts";
-import { InlineKind } from "../constants/inline.ts";
 import { emptyArray } from "../primitives.ts";
 import type { InlineTokenStream } from "./tokens.ts";
 
@@ -68,21 +67,6 @@ export function findLineEndingEnd(source: string, start: number): number {
   }
   while (source.charCodeAt(next) === Character.Space) {
     next++;
-  }
-  return next;
-}
-
-function scanLineEnding(source: string, start: number, tokens: number[]): number {
-  const next = findLineEndingEnd(source, start);
-  if (source.charCodeAt(start - 1) === Character.Space && source.charCodeAt(start - 2) === Character.Space) {
-    let spaces = start - 2;
-    while (source.charCodeAt(spaces - 1) === Character.Space) {
-      spaces--;
-    }
-    tokens.push(InlineKind.HardBreak, spaces, next, 0);
-  }
-  else {
-    tokens.push(InlineKind.Newline, start, next, 0);
   }
   return next;
 }
@@ -252,7 +236,7 @@ function generateInlineTokenizer(
 // eslint-disable-next-line ts/no-use-before-define
 export { create as createInlineTokenizer };
 
-function create(rules: readonly InlineScanRule[]): InlineTokenizer {
+function create(rules: readonly InlineScanRule[], scanAllLineFeeds?: boolean): InlineTokenizer {
   const scanners: InlineScanRule["scan"][] = [];
   const codes: number[] = [];
   for (const rule of rules) {
@@ -269,19 +253,19 @@ function create(rules: readonly InlineScanRule[]): InlineTokenizer {
     }
   }
 
-  const markers = String.fromCharCode(...[Character.CarriageReturn, ...codes].sort((a, b) => a - b));
+  const markers = scanAllLineFeeds ? codes.slice() : codes.filter((code) => code !== Character.LineFeed);
+  const chars = String.fromCharCode(...markers.sort((a, b) => a - b));
   const masks = ScratchView.supports && codes.every((code) => code >= 0 && code <= 0xff)
-    ? createMasks(markers)
+    ? createMasks(chars)
     : void 0;
 
-  const boundaries = markers.replaceAll(/[\\\]-]/g, "\\$&");
+  const boundaries = chars.replaceAll(/[\\\]-]/g, "\\$&");
   // Lookaround keeps V8 off the character-class scan. Only a whitespace-adjacent break uses it.
   const boundaryFast = new RegExp(`[${boundaries}]`, "g");
-  const boundarySlow = new RegExp(`[${boundaries}]|\\n(?:(?<=[ \\t]\\n)|(?= ))`, "g");
-  // The boundary search reports every CR and only whitespace-adjacent LF.
-  scanners[Character.LineFeed] = scanLineEnding;
-  scanners[Character.CarriageReturn] = scanLineEnding;
-  codes.push(Character.LineFeed, Character.CarriageReturn);
+  const boundarySlow = scanAllLineFeeds ? boundaryFast : (
+    // With default breaks, only a whitespace-adjacent LF needs a token.
+    new RegExp(`[${boundaries}]|\\n(?:(?<=[ \\t]\\n)|(?= ))`, "g")
+  );
 
   try {
     return generateInlineTokenizer(boundaryFast, boundarySlow, scanners, masks, codes);

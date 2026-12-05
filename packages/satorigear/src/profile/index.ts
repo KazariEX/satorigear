@@ -25,6 +25,7 @@ import type { SyntaxProfile } from "./types.ts";
 export interface FeatureOptions {
   attributes?: boolean;
   binding?: boolean;
+  breaks?: boolean;
   cjk?: boolean;
   component?: boolean;
   emoji?: boolean;
@@ -40,7 +41,7 @@ export interface FeatureOptions {
 export function createProfile(options: FeatureOptions = {}): SyntaxProfile {
   const features = [
     featureHeading,
-    featureBreak,
+    featureBreak(options.breaks),
     featureBlockQuote,
     featureList(options.taskList),
     featureCode,
@@ -106,6 +107,7 @@ export function createProfile(options: FeatureOptions = {}): SyntaxProfile {
   return {
     block: createBlockProfile(blockFeatures),
     inline: createInlineProfile(inlineFeatures, {
+      breaks: options.breaks === true,
       cjk: options.cjk === true,
       component: options.component === true,
       footnote: options.footnote === true,

@@ -85,6 +85,6 @@ export function createInlineProfile(
   return {
     builders,
     resolve: createInlineResolver(resolverOptions, delimiters),
-    tokenize: createInlineTokenizer(scanRules),
+    tokenize: createInlineTokenizer(scanRules, resolverOptions.breaks),
   };
 }
